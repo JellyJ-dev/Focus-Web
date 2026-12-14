@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#e2e6df">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex,nofollow">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Focus · 专注与休息</title>
+  <link rel="icon" href="icon.svg">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="vault.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <div id="phone">
+    <div class="keys" aria-hidden="true"><i></i><i></i><i></i></div>
+    <button id="power" data-action="lock" aria-label="锁屏"></button>
+    <div class="screen">
+      <div id="status">
+        <span id="now"></span>
+        <button id="island" data-action="island" aria-label="锁屏"></button>
+        <svg width="79" height="17" viewBox="0 0 79 17" fill="currentColor" aria-hidden="true">
+          <rect x="0" y="10.5" width="3.5" height="4" rx="1"/><rect x="5" y="8" width="3.5" height="6.5" rx="1"/><rect x="10" y="5" width="3.5" height="9.5" rx="1"/><rect x="15" y="2" width="3.5" height="12.5" rx="1"/>
+          <path d="M25 5a14 14 0 0 1 20 0l-2 2a11.2 11.2 0 0 0-16 0zm3.5 3.5a9.2 9.2 0 0 1 13 0l-2 2a6.5 6.5 0 0 0-9 0zm3.5 3.6a4.3 4.3 0 0 1 6 0l-3 3z"/>
+          <rect x="51" y="2" width="24.5" height="13" rx="4" fill="none" opacity=".45" stroke="currentColor"/><rect x="52.5" y="3.5" width="21.5" height="10" rx="2.6"/><path d="M77 6v5q4-2.5 0-5" opacity=".55"/>
+        </svg>
+      </div>
+      <div id="app"></div>
+      <div id="overlay" hidden></div>
+      <div id="toast" role="status" hidden></div>
+      <div class="homebar"></div>
+      <noscript>请启用 JavaScript 来体验 Focus。</noscript>
+    </div>
+  </div>
+  <div id="controls"></div>
+</body>
+</html>
