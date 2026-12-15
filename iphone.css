@@ -286,6 +286,7 @@
   --pine:var(--ios-pine);--on-pine:var(--ios-onpine)
 }
 .ios-display #overlay .sheet{
+  scrollbar-gutter:stable;overflow-x:clip;
   max-height:92%;width:100%;padding:0 var(--ios-pad) 19px;gap:11px;scroll-padding-top:66px;
   border-radius:24px 24px 0 0;box-shadow:0 -8px 34px #071c140a
 }
@@ -330,3 +331,62 @@
   .ios-display{border-radius:14px}
   .ios-surface{padding-bottom:6px}
 }
+
+/* Focus lock. The device remains separate from the external demo controls. */
+.lock-controls{display:flex;align-items:center;justify-content:flex-end;min-height:clamp(64px,11dvh,108px)}
+.guarded:not(:has(.phone-mode)),.guarded .ios-display{
+  background:radial-gradient(ellipse 104% 77% at 76% 11%,#416355 0%,transparent 95%),
+             linear-gradient(152deg,#15372d,#112b27 58%,#0d1e20);
+  color:#fafbf6;
+}
+.interval-lock{
+  max-width:402px;width:100%;display:flex;align-items:stretch;justify-content:space-evenly;
+  flex-direction:column;flex:1;gap:clamp(25px,6vh,72px);margin:0 auto;
+  min-height:0;padding:20px 12px clamp(29px,7vh,76px);text-align:center;
+  color:#fbfbf5;
+}
+.lock-face,.lock-actions{display:flex;flex-direction:column;align-items:center;gap:7px}
+.interval-lock>*{flex:none}
+.lock-emblem{display:flex;align-items:center;justify-content:center;margin-bottom:4px}
+.interval-lock #today{font-size:1.02em;font-weight:520}
+.interval-lock .locktime{font-size:clamp(72px,12vh,108px);line-height:1.03;letter-spacing:-.055em;font-weight:570;color:inherit}
+.lock-activity{
+  display:flex;flex-direction:column;text-align:left;gap:13px;
+  padding:19px 21px;background:#071a18b8;color:#f5fff7;
+  border:1px solid #e5f6f12e;border-radius:24px;
+}
+.lock-activity strong{color:#bcdfbf;font-size:1em;line-height:1.36}
+.lock-brand{font:italic bold 1.16em Georgia,"Times New Roman",serif;letter-spacing:-.045em}
+.lock-activity .digits{font-size:clamp(36px,5.5vh,48px);color:inherit}
+.lock-activity .track{background:#456059;height:5px}
+.lock-activity .track i{background:#b3dfb5}
+.lock-activity #releaseTime{color:#e0ebe4;font-size:.94em;font-variant-numeric:tabular-nums}
+.lock-note{font-size:.98em;white-space:pre-line;overflow-wrap:anywhere}
+.unlock-button,.lock-break{
+  display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;
+  padding:10px 18px;border-radius:30px;line-height:1.45;font-size:1em;font-weight:560;
+}
+.unlock-button{border:1px solid #d7eae162;background:#ffffff14;min-width:154px}
+.interval-lock[data-pending=false] .unlock-button{background:#c4e5ca;color:#102c24}
+.lock-break{color:#e4f3e9}
+.guarded .ios-display .interval-lock{
+  max-width:none;gap:4cqh;padding:4cqh var(--ios-pad) 3cqh;
+  overflow:auto;scrollbar-width:none;overscroll-behavior:contain
+}
+.guarded .ios-display .locktime{font-size:clamp(54px,22cqw,95px)}
+.guarded .ios-display .lock-activity{padding:4.8cqw 5cqw;gap:clamp(8px,1.62cqh,15px)}
+.guarded .ios-display .digits{font-size:clamp(32px,11.5cqw,46px)}
+@container phone (height < 620px){
+  .guarded .ios-display .interval-lock{gap:2cqh;padding-block:1.6cqh}
+  .guarded .ios-display .locktime{font-size:clamp(42px,11cqh,64px)}
+  .guarded .ios-display .lock-emblem{margin:0}
+  .guarded .ios-display .lock-emblem svg{height:21px}
+  .guarded .ios-display .lock-activity{padding:10px 14px;gap:6px}
+  .guarded .ios-display .lock-face,.guarded .ios-display .lock-actions{gap:3px}
+}
+@media(max-height:650px) {
+  .interval-lock{gap:15px;padding-block:9px 17px}
+  .interval-lock .locktime{font-size:64px}
+  .lock-activity{gap:8px;padding:12px 16px}
+}
+@media(prefers-contrast:more){.unlock-button,.lock-activity{border-color:currentColor}}

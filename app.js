@@ -8,6 +8,7 @@ const paths = {
   desktop:'M4 3h16q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V5q0-2 2-2ZM12 17v4m-5 0h10',
   phone:'M8 2h8q3 0 3 3v14q0 3-3 3H8q-3 0-3-3V5q0-3 3-3zM10 5h4M10 19h4',
   lock:'M6 10h12q2 0 2 2v8q0 2-2 2H6q-2 0-2-2v-8q0-2 2-2M7.5 10V7a4.5 4.5 0 0 1 9 0v3M12 15v2',
+  unlocked:'M6 10h12q2 0 2 2v8q0 2-2 2H6q-2 0-2-2v-8q0-2 2-2M7.5 10V7a4.5 4.5 0 0 1 9 0M12 15v2',
   gear:'M10 2h4l.6 2.5 2 .9 2.3-1.3 2.5 3-1.6 2 .5 2.1L23 12l-.7 3.8-2.7.1-1.2 1.8.5 2.6-3.6 1.7-1.6-2.1h-3.4L8.7 22l-3.6-1.7.5-2.6-1.2-1.8-2.7-.1L1 12l2.7-.8.5-2.1-1.6-2 2.5-3 2.3 1.3 2-.9ZM16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0',
   study:'M12 6Q8 3 2 4.5v15Q7 18 12 21q5-3 10-1.5v-15Q16 3 12 6v15M5 9l4 .7M5 13l4 .7',
   journal:'M5 3h13a2 2 0 0 1 2 2v16H6a3 3 0 0 1-3-3V6q0-3 2-3M3 18q0-3 3-3h14M8 7h7M8 10h5',
@@ -43,7 +44,7 @@ const paths = {
 const icon = (name, size=20) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[name]}"/></svg>`;
 
 const getLang=()=>['zh','ko','en'].indexOf((new URLSearchParams(location.search).get('lang')||navigator.language||'zh').slice(0,2));
-let prefs={lang:Math.max(0,getLang()),size:16,preview:false,fast:1,defaults:{},routines:[],theme:'auto',chime:false};
+let prefs={lang:Math.max(0,getLang()),size:16,focusLock:false,preview:false,fast:1,defaults:{},routines:[],theme:'auto',chime:false};
 let entries=[], live=null, tab='study', locked=false, modal='', selected=null, ready=false, persistent=false;
 let plan={name:'',focus:40,rest:5,notify:true}, feedback={score:0,text:''}, draft={}, toastId, recordFilter='', trial=null, guest=false;
 const t=(zh,ko,en)=>[zh,ko,en][prefs.lang];
@@ -63,7 +64,7 @@ const iconLabel=(name,label)=>`<span class="row">${icon(name,17)}${label}</span>
 const symbolButton=(a,name,label,c='')=>btn(a,icon(name,20),'iconbtn '+c,`title="${label}" aria-label="${label}"`);
 const closeTitle=()=>t('关闭','닫기','Close');
 const done=()=>t('完成','완료','Done');
-const lockTitle=()=>t('锁屏预览','잠금화면 미리보기','Lock screen preview');
+const lockTitle=()=>t('锁定屏幕','화면 잠그기','Lock screen');
 const settingsTitle=()=>t('设置','설정','Settings');
 const startLabel=()=>t('开始专注','집중 시작','Start focusing');
 const restLabel=()=>t('开始休息','휴식 시작','Take a break');
@@ -88,7 +89,7 @@ function toast(message,undo='') {
 }
 const speed=()=>live?.speed||prefs.fast||1;
 const secondsLeft=()=>live?Math.max(0,Math.ceil(Math.round((live.until-Date.now())*speed())/1000)):plan.focus*60;
-const muted=()=>live&&!live.resting&&(live.muted??!live.notify);
+const muted=()=>live&&!live.focusLock&&!live.resting&&(live.muted??!live.notify);
 const expired=()=>live&&!muted()&&secondsLeft()===0;
 const phase=()=>!live?t('专注时长','집중 시간','Focus time'):live.resting?
   (expired()?t('休息结束','휴식 끝','Break finished'):t('休息中','쉬는 중','On a break')):
@@ -145,7 +146,7 @@ function timerPanel() {
         btn('mute',icon(live.muted?'mute':'bell',17)+reminder,'plain')}
         ${btn('end',t('结束专注','집중 종료','End session'),'plain danger')}</div>`}
     <div class="main-action">
-      ${primary(!live?'start':r?'resume':'break',!live?startLabel():r?resumeLabel():restLabel(),!live?'arrow':r?'back':'cup')}
+      ${primary(!live?'start':r?'resume':'break',!live?startLabel():r?resumeLabel():restLabel(),!live?(prefs.focusLock?'lock':'arrow'):r?'back':'cup')}
     </div>
     ${live&&!r?`<div id="checkin" class="checkin" hidden>${btn('more',icon('plus',16)+t('再专注 10 分钟','10분 더 집중','Focus 10 more min'),'plain')}${btn('fatigue',t('记录疲劳','피로도 기록','Rate fatigue'),'plain')}</div>`:''}
   </section>`;
@@ -153,9 +154,68 @@ function timerPanel() {
 function study(){
   return `<main class="desk ${live?'active':'setup'} ${live?.resting?'on-break':''} ${quiet&&live?'quiet':''}">${live?workSession():setupPlan()}${timerPanel()}</main>`;
 }
+const focusLockLabel=()=>t('专注锁','집중 잠금','Focus lock');
+const unlockLabel=()=>t('解锁','잠금 해제','Unlock');
+const focusLockSwitch=()=>toggle('focusLock',focusLockLabel(),prefs.focusLock,'lock');
+const focusLockPending=()=>!!live?.focusLock && !live.resting && live.until>Date.now();
+function lockReleaseTime(){
+  const at=new Date(live.until).toLocaleTimeString(locale(),{hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
+  return t(at+' 可解锁',at+'에 잠금 해제 가능','Unlock at '+at);
+}
+// During a protected interval, only the presentation controls are outside the lock.
+function intervalLock(){
+  const pending=focusLockPending(),mark=pending?'lock':'unlocked';
+  return `<main class="interval-lock" data-pending="${pending}" aria-label="${focusLockLabel()}">
+    <div class="lock-face">
+      <div class="lock-emblem">${icon(mark,28)}</div>
+      <div id="today"></div><div class="locktime"></div>
+    </div>
+    <section class="lock-activity">
+      <div class="between"><strong class="row">${icon('focus',18)}${focusLockLabel()}</strong><span class="lock-brand">Focus</span></div>
+      ${prefs.preview&&cueFor(live)?`<p class="lock-note">${esc(cueFor(live))}</p>`:''}
+      <div class="digits" data-timer role="timer"></div>
+      <div class="track"><i></i></div>
+      <div id="releaseTime" data-until></div>
+    </section>
+    <div class="lock-actions">
+      ${btn('lock',icon(mark,19)+unlockLabel(),'unlock-button','aria-describedby="releaseTime"')}
+      ${pending?'':btn('lockBreak',icon('cup',18)+restLabel(),'lock-break')}
+    </div>
+  </main>`;
+}
+function lockFeedback(){
+  const face=$('.interval-lock');
+  if(!face)return;
+  const text=t('专注结束后可解锁','집중 시간이 끝나면 해제할 수 있어요.','Unlock when this focus period ends.');
+  const label=$('.unlock-button');
+  if(!label)return;
+  label.textContent=text;
+  $('#status').textContent=text;
+  if(!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    $('.lock-emblem')?.animate([{transform:'translateX(0)'},{transform:'translateX(-4px)'},{transform:'translateX(4px)'},{transform:'translateX(0)'}],{duration:230});
+  }
+  clearTimeout(lockHintTimer);
+  lockHintTimer=setTimeout(()=>{
+    if(label.isConnected&&focusLockPending())label.innerHTML=icon('lock',19)+unlockLabel();
+  },1900);
+}
+let lockHintTimer;
+function toggleFocusLock(node){
+  prefs.focusLock=!prefs.focusLock;
+  savePrefs();
+  if(prefs.focusLock&&live&&!live.resting&&live.until>Date.now()){
+    live.focusLock=true;
+    locked=true;tab='study';quiet=false;
+    closeSheet();changed();
+    return;
+  }
+  node.setAttribute('aria-checked',String(prefs.focusLock));
+  render();
+}
 function lockScreen(){
+  if(live?.focusLock)return intervalLock();
   const r=live?.resting;
-  return `<main class="locktop"><div class="between"><span class="logo">Focus</span>${btn('lock',icon('back',17)+t('退出预览','미리보기 닫기','Exit preview'),'plain')}</div>
+  return `<main class="locktop"><div class="between"><span class="logo">Focus</span>${btn('lock',icon('unlocked',17)+unlockLabel(),'plain')}</div>
   <div class="center"><p id="today"></p><div class="locktime"></div></div>
   <section class="live stack">
     <div class="between"><strong class="row">${icon(r?'cup':'focus',18)}<span data-phase></span></strong>${icon('lock',18)}</div>
@@ -163,7 +223,7 @@ function lockScreen(){
     <div class="between wrap"><span class="digits" data-timer></span>${btn(!live?'start':r?'resume':'break',!live?startLabel():r?resumeLabel():restLabel(),'tag on')}</div>
     <div class="track"><i></i></div>
     <div class="between wrap"><span class="sub" data-until></span>${r?btn('extend',icon('plus',16)+extendLabel(),'plain'):''}</div>
-  </section><p class="center sub">${t('仅为网页预览，设备未锁定。','웹 미리보기입니다. 기기는 잠기지 않아요.','Web preview only. Your device remains unlocked.')}</p></main>`;
+  </section></main>`;
 }
 let audioContext;
 function audioReady(){
@@ -186,11 +246,18 @@ const pageName=()=>t('专注与手记','집중과 기록','Focus & journal');
 function tick() {
   if(!ready)return;
   const now=Date.now();
-  if(locked){$('#today').textContent=date(now);$('.locktime').textContent=clock(now);}
+  if(locked){
+    const surface=$('.interval-lock');
+    if(surface&&surface.dataset.pending!==String(focusLockPending())){
+      render();$('#status').textContent=t('可以解锁了','잠금을 해제할 수 있어요.','Ready to unlock');
+      return;
+    }
+    $('#today').textContent=date(now);$('.locktime').textContent=clock(now);
+  }
   const left=secondsLeft(),digits=fmt(muted()?focusTime(live):left);
   const fraction=!live?1:muted()?0:Math.min(1,left/live.length);
   const end=live?.until||(now+plan.focus*60000/speed());
-  const until=muted()?t('已专注','집중한 시간','Elapsed'):expired()?
+  const until=live?.focusLock?(focusLockPending()?lockReleaseTime():t('可以解锁了','잠금을 해제할 수 있어요','Ready to unlock')):muted()?t('已专注','집중한 시간','Elapsed'):expired()?
     (live.resting?t('准备好再继续','준비되면 돌아오세요','Resume when ready'):t('按自己的节奏','내 속도대로','At your own pace')):
     live?.resting?t(clock(end)+' 结束',clock(end)+'에 종료','Ends at '+clock(end)):
     t(clock(end)+' 提醒',clock(end)+'에 알림','Check-in at '+clock(end));
@@ -216,7 +283,7 @@ function tick() {
   tickPreview({now,left,digits,until,fraction,phaseText:phase(),smallText});
   if(expired()&&live.alerted!==live.until){
     live.alerted=live.until;persistLive();
-    if(live.notify){toast(phase());sound();}
+    if(live.notify&&!live.muted){if(!live.focusLock)toast(phase());sound();}
   }
 }
 let tickID;
@@ -240,9 +307,11 @@ function render(){
   const root=document.documentElement;root.lang=['zh-Hans','ko','en'][prefs.lang];
   root.dataset.theme=prefs.theme;root.style.setProperty('--scale',prefs.size/16);
   root.classList.toggle('large',prefs.size>=20);
+  if(live?.focusLock)locked=true;
   screenEl.classList.toggle('locked',locked);
+  screenEl.classList.toggle('guarded',!!live?.focusLock);
   app.classList.toggle('phone-mode',phoneOpen);
-  const content=phoneOpen?phoneView():locked?lockScreen():header()+(tab==='study'?study():journal());
+  const content=phoneOpen?phoneView():locked?`<div class="lock-controls">${displaySwitch()}</div>`+lockScreen():header()+(tab==='study'?study():journal());
   app.innerHTML=content+demoBar();
   attachSheet();
   if(oldOffset&&$('.ios-scroll')?.dataset.screen===oldView)$('.ios-scroll').scrollTop=oldOffset;
@@ -256,6 +325,8 @@ function render(){
 }
 function setDeadline(seconds,at=Date.now()){
   live.length=seconds;live.until=at+seconds*1000/speed();
+  live.focusLock=!!prefs.focusLock&&!live.resting;
+  if(live.focusLock){locked=true;quiet=false;tab='study';$('#toast').hidden=true;}
 }
 function start(){
   if(live)return;
@@ -616,13 +687,16 @@ async function shareFeedback(copy) {
 function settings(){
   const lang=t('语言','언어','Language');
   sheet('settings',settingsTitle(),`<div class="card group">
+    ${focusLockSwitch()}
+    <p class="sub form-note">${t('本段专注计时结束后才能解锁。','집중 시간이 끝나면 잠금을 해제할 수 있어요.','Unlock when the focus timer ends.')}</p>
+    ${toggle('preview',t('锁屏显示返回提示','잠금 화면에 복귀 메모 표시','Show return note on lock screen'),prefs.preview,'book')}</div>
+    <div class="card group">
     <label class="between item">${lang}<select id="language">${['简体中文','한국어','English'].map((l,i)=>`<option value="${i}" ${prefs.lang===i?'selected':''}>${l}</option>`).join('')}</select></label>
     <label class="between item">${t('文字大小','글자 크기','Text size')}<select id="size">${[14,16,18,20,22].map(s=>`<option value="${s}" ${prefs.size===s?'selected':''}>${Math.round(s/16*100)}%</option>`).join('')}</select></label>
     <label class="between item">${t('外观','화면 모드','Appearance')}<select id="theme">${['auto','light','dark'].map((k,i)=>`<option value="${k}" ${prefs.theme===k?'selected':''}>${[t('跟随系统','시스템 설정','System'),t('浅色','라이트','Light'),t('深色','다크','Dark')][i]}</option>`).join('')}</select></label>
     ${toggle('chime',t('轻提示音','부드러운 알림음','Gentle chime'),prefs.chime,'bell')}
     <p class="sub form-note">${t('计时提醒在页面内显示。锁屏或切到后台后，浏览器可能暂停声音。','시간 알림은 화면에 표시돼요. 잠금 상태나 백그라운드에서는 소리가 멈출 수 있어요.','Reminders appear on this page. Browsers can silence audio in the background or when locked.')}</p></div>
-    <div class="card group">${item('demo',t('计时与锁屏预览','타이머와 잠금화면 체험','Timer and lock preview'),'clock')}
-    ${toggle('preview',t('预览时显示笔记','미리보기에 메모 표시','Notes in lock preview'),prefs.preview)}
+    <div class="card group">${item('demo',t('计时与锁屏','타이머와 잠금 화면','Timer and lock screen'),'clock')}
     ${item('feedback',t('体验反馈','사용 의견','Feedback'),'feedback')}</div>
     <div class="card group">${crypto.subtle&&(persistent||entries.length||prefs.routines.length)?item('backup',backupTitle(),'layers'):''}
     ${item('export',t('导出手记统计','기록 통계 내보내기','Export statistics'),'share')}
@@ -742,6 +816,8 @@ function demoSheet(){
     ${item('lock',lockTitle(),'lock')}${item('room',roomTitle(),'room')}${primary('close',done(),'check')}`,'settings');
 }
 function switchLock(){
+  if(focusLockPending()){lockFeedback();return;}
+  if(live?.focusLock){live.focusLock=false;persistLive();}
   closeSheet();locked=!locked;tab='study';render();
 }
 function changeChoice(group,n){mark(group,draft[group]===n?null:n);}
@@ -776,12 +852,17 @@ function updatePlanName(name){
   persistDesk();
 }
 function actions(action,arg,v,node) {
+  if(live?.focusLock&&!['display','speed','lock','lockBreak'].includes(action))return;
   const n=Number(arg);
   switch(action){
     case 'display':showDisplay(arg==='iphone');break;
     case 'speed':setRate(n);break;
     case 'demo':demoSheet();break;
+    case 'focusLock':toggleFocusLock(node);break;
     case 'lock':switchLock();break;
+    case 'lockBreak':
+      if(live?.focusLock&&!focusLockPending()){locked=false;takeBreak();}
+      break;
     case 'close':closeSheet();break;
     case 'tab':tab=arg;recordFilter='';recordMode='all';recordLimit=40;render();break;
     case 'settings':settings();break;
@@ -932,7 +1013,7 @@ document.addEventListener('click',e=>{
   if(!node||!node.isConnected||node.disabled)return;
   const [action,arg,v]=node.dataset.action.split(':');
   const now=performance.now();
-  if(e.isTrusted&&['start','break','resume','finishStep','clearcue','finish','continue','end'].includes(action)){
+  if(e.isTrusted&&['start','break','resume','finishStep','clearcue','finish','continue','end','lock','lockBreak'].includes(action)){
     if(now-lastTap.time<380&&Math.abs(e.clientX-lastTap.x)<18&&Math.abs(e.clientY-lastTap.y)<18&&e.detail!==0)return;
     lastTap={time:now,x:e.clientX,y:e.clientY};
   }
@@ -1030,6 +1111,7 @@ async function boot(){
     persistent=!guest;
   }catch{persistent=false;}
   prefs.fast=live?.speed||1;
+  if(live?.focusLock&&!live.resting){locked=true;prefs.focusLock=true;}
   ready=true;render();
   if(guest)joinRoom(location.hash.slice(6));
   if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('./sw.js',{scope:'./'}).catch(()=>{});

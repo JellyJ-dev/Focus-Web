@@ -65,8 +65,9 @@ function tickPreview({now,left,digits,until,fraction,phaseText,smallText}){
     live?t('实际剩余 '+real,'실제 남은 시간 '+real,real+' in real time'):
       t(min(plan.focus)+' → '+real,min(plan.focus)+' → '+real,min(plan.focus)+' → '+real);
   set('[data-estimate]',estimate);
-  if(!phoneOpen||locked)return;
+  if(!phoneOpen)return;
   set('[data-phone-clock]',clock(now));
+  if(locked)return;
   if(tab!=='study'||!live)return;
   set('[data-phone-phase]',phaseText);
   set('[data-phone-timer]',digits);
@@ -99,6 +100,7 @@ function phonePlan(){
       `<span>${durationName(k)}</span>${icon('both',14)}<b>${min(plan[k])}</b>`,'ios-time')).join('')}</div>
       <div class="ios-ratio"><i style="width:${100*plan.focus/(plan.focus+plan.rest)}%"></i></div></div>
     ${toggle('notify',t('轻声提醒','조용한 알림','Gentle reminders'),plan.notify,'bell')}
+    ${focusLockSwitch()}
     ${btn('voice',icon(Speech?'mic':'command',16)+voiceTitle(),'ios-link')}`;
 }
 function phoneSetup(){
@@ -171,7 +173,7 @@ function phoneView(){
     <main class="ios-scroll" data-screen="${study?action+(live?.work?.small?'small':W.next(live?.work)?.id||''):'journal'}">
       ${!study?journal(true):live?phoneSession():phoneSetup()}
     </main>
-    ${study?btn(action,`<span>${label}</span>`+icon(!live?'arrow':r?'back':'cup',18),'ios-primary ios-main'):''}
+    ${study?btn(action,`<span>${label}</span>`+icon(!live?(prefs.focusLock?'lock':'arrow'):r?'back':'cup',18),'ios-primary ios-main'):''}
     <nav class="ios-tabs" aria-label="${phoneTitle()}">
       ${['study','journal'].map(k=>btn('tab:'+k,icon(k,18)+(k==='study'?t('专注','학습','Study'):tabName(k)),'ios-tab',k===tab?'aria-current="page"':'')).join('')}
     </nav>`;
