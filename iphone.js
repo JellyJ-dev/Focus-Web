@@ -26,7 +26,14 @@ function showDisplay(iphone,fromHistory=false){
   window.scrollTo(0,0);
   $('[data-action="display:'+(iphone?'iphone':'desktop')+'"]')?.focus({preventScroll:true});
 }
-window.addEventListener('popstate',()=>{if(ready){applyAppearance();showDisplay(phoneRoute(),true);}});
+window.addEventListener('popstate',()=>{
+  if(!ready)return;
+  const lang=languageFromURL(), changed=lang!==languageIndex;
+  languageIndex=lang;
+  applyAppearance();
+  if(phoneRoute()!==phoneOpen)showDisplay(phoneRoute(),true);
+  else if(changed)render();
+});
 // Phone sheets stay within the device. Preserve the same dialog and input elements on a redraw.
 function attachSheet(){
   const host=$('#phonePreview .ios-display')||screenEl;

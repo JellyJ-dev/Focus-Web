@@ -43,8 +43,14 @@ const paths = {
 };
 const icon = (name, size=20) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[name]}"/></svg>`;
 
-const getLang=()=>['zh','ko','en'].indexOf((new URLSearchParams(location.search).get('lang')||navigator.language||'zh').slice(0,2));
-let prefs={lang:Math.max(0,getLang()),size:16,focusLock:false,preview:false,fast:1,defaults:{},routines:[],theme:'light',chime:false};
+// A plain link always opens in Simplified Chinese, including on a shared demo computer.
+const languageCodes=['zh','ko','en'];
+function languageFromURL(){
+  const code=(new URLSearchParams(location.search).get('lang')||'zh').toLowerCase().split(/[-_]/)[0];
+  return Math.max(0,languageCodes.indexOf(code));
+}
+let languageIndex=languageFromURL();
+let prefs={size:16,focusLock:false,preview:false,fast:1,defaults:{},routines:[],theme:'light',chime:false};
 // Presentation links open on ivory even if the host follows a dark system theme.
 // Changing the appearance here stays local to the presentation URL.
 const presentation=location.pathname.endsWith('/demo.html')&&/^https?:$/.test(location.protocol);
@@ -65,8 +71,8 @@ function applyAppearance(){
 systemDark.addEventListener('change',applyAppearance);
 let entries=[], live=null, tab='study', locked=false, modal='', selected=null, ready=false, persistent=false;
 let plan={name:'',focus:40,rest:5,notify:true}, feedback={score:0,text:''}, draft={}, toastId, recordFilter='', trial=null, guest=false;
-const t=(zh,ko,en)=>[zh,ko,en][prefs.lang];
-const locale=()=>['zh-CN','ko-KR','en-US'][prefs.lang];
+const t=(zh,ko,en)=>[zh,ko,en][languageIndex];
+const locale=()=>['zh-CN','ko-KR','en-US'][languageIndex];
 const min=n=>n+t(' 分钟','분',' min');
 const clock=stamp=>new Date(stamp).toLocaleTimeString(locale(),{hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
 const date=stamp=>new Date(stamp).toLocaleDateString(locale(),{month:'short',day:'numeric',weekday:'short'});
@@ -123,12 +129,12 @@ function header(){
   return `<header><span class="logo">Focus</span>
     <nav aria-label="${t('主导航','메뉴','Main')}">${['study','journal'].map(k=>btn('tab:'+k,icon(k==='study'?'focus':k,18)+tabName(k)+(k==='study'&&live&&tab!=='study'?'<i class="live-dot"></i>':''),'',k===tab?'aria-current="page"':'')).join('')}</nav>
     <div class="brandrow">
-    ${live&&tab==='study'?symbolButton('quiet',quiet?'shrink':'expand',quiet?t('显示全部','모두 보기','Show controls'):t('极简模式','몰입 모드','Quiet view')):btn('languages',icon('globe',17)+['中','한','EN'][prefs.lang],'lang',`aria-label="${label}" title="${label}"`)}
+    ${live&&tab==='study'?symbolButton('quiet',quiet?'shrink':'expand',quiet?t('显示全部','모두 보기','Show controls'):t('极简模式','몰입 모드','Quiet view')):btn('languages',icon('globe',17)+['中','한','EN'][languageIndex],'lang',`aria-label="${label}" title="${label}"`)}
     ${symbolButton('settings','gear',settingsTitle())}
     ${displaySwitch()}</div></header>`;
 }
 function languages() {
-  sheet('languages',t('语言','언어','Language'),['简体中文','한국어','English'].map((l,i)=>btn('lang:'+i,l+(i===prefs.lang?icon('check',18):''),'item',`aria-pressed="${i===prefs.lang}"`)).join(''));
+  sheet('languages',t('语言','언어','Language'),['简体中文','한국어','English'].map((l,i)=>btn('lang:'+i,l+(i===languageIndex?icon('check',18):''),'item',`aria-pressed="${i===languageIndex}"`)).join(''));
 }
 function dial(){
   const r=live?.resting;
@@ -322,7 +328,7 @@ function render(){
   const io=$('.ios-scroll'),oldView=io?.dataset.screen,oldOffset=io?.scrollTop;
   const focus=document.activeElement?.dataset?.action;
   const scrollPos=$('.journal-results')?.scrollTop;
-  const root=document.documentElement;root.lang=['zh-Hans','ko','en'][prefs.lang];
+  const root=document.documentElement;root.lang=['zh-Hans','ko','en'][languageIndex];
   applyAppearance();root.style.setProperty('--scale',prefs.size/16);
   root.classList.toggle('large',prefs.size>=20);
   if(live?.focusLock)locked=true;
@@ -711,7 +717,7 @@ function settings(){
     <p class="sub form-note">${live&&!live.resting&&!expired()?t('开启后锁定至本段专注结束。','켜면 이번 집중이 끝날 때까지 잠겨요.','Lock now until the timer ends.'):t('计时结束后可解锁。','집중 시간이 끝나면 해제할 수 있어요.','Unlock when focus time ends.')}</p>
     ${toggle('preview',t('锁屏显示返回提示','잠금 화면에 메모 표시','Show note on lock screen'),prefs.preview,'book')}</div>
     <div class="card group">
-    <label class="between item">${lang}<select id="language">${['简体中文','한국어','English'].map((l,i)=>`<option value="${i}" ${prefs.lang===i?'selected':''}>${l}</option>`).join('')}</select></label>
+    <label class="between item">${lang}<select id="language">${['简体中文','한국어','English'].map((l,i)=>`<option value="${i}" ${languageIndex===i?'selected':''}>${l}</option>`).join('')}</select></label>
     <label class="between item">${t('文字大小','글자 크기','Text size')}<select id="size">${[14,16,18,20,22].map(s=>`<option value="${s}" ${prefs.size===s?'selected':''}>${Math.round(s/16*100)}%</option>`).join('')}</select></label>
     <label class="between item">${t('外观','테마','Appearance')}<select id="theme">${['light','dark','system'].map((k,i)=>`<option value="${k}" ${appearance()===k?'selected':''}>${[t('象牙白','아이보리','Ivory'),t('深色','다크','Dark'),t('跟随系统','시스템 설정','System')][i]}</option>`).join('')}</select></label>
     ${toggle('chime',t('轻提示音','부드러운 알림음','Gentle chime'),prefs.chime,'bell')}</div>
@@ -844,7 +850,14 @@ function switchLock(){
 }
 function changeChoice(group,n){mark(group,draft[group]===n?null:n);}
 function closeAndRender(){closeSheet();render();}
-function changeLanguage(index){prefs.lang=index;savePrefs();closeAndRender();}
+function setLanguage(index){
+  if(!Number.isInteger(index)||!languageCodes[index])return;
+  languageIndex=index;
+  const url=new URL(location.href);
+  url.searchParams.set('lang',languageCodes[index]);
+  try {history.replaceState(history.state,'',url);} catch { /* File previews may disallow history. */ }
+}
+function changeLanguage(index){setLanguage(index);closeAndRender();}
 function updatePlanName(name){
   const old=plan.name;plan.name=name;
   if(W.key(old)===W.key(name)){persistDesk();return;}
@@ -1084,12 +1097,14 @@ document.addEventListener('compositionend',e=>{if(e.target.id==='task')updatePla
 document.addEventListener('change',e=>{
   const {id,value}=e.target;
   if(['language','size','theme'].includes(id)){
-    if(id==='theme'&&presentation){
+    if(id==='language'){
+      setLanguage(Number(value));
+    }else if(id==='theme'&&presentation){
       const url=new URL(location.href);
       if(value==='light')url.searchParams.delete('theme');else url.searchParams.set('theme',value);
       history.replaceState(history.state,'',url);
     }else{
-      prefs[id==='language'?'lang':id]=id==='theme'?value:Number(value);savePrefs();
+      prefs[id]=id==='theme'?value:Number(value);savePrefs();
     }
     render();settings();$('#'+id).focus();
   }
@@ -1131,7 +1146,7 @@ async function boot(){
   try{
     const stored=await vault.open(guest);
     Object.assign(prefs,stored.prefs||{});
-    if(location.search.includes('lang=')&&getLang()>=0)prefs.lang=getLang();
+    delete prefs.lang; // Older builds persisted the browser language with the study settings.
     entries=stored.entries.sort((a,b)=>b.end-a.end);
     if(stored.current&&!entries.some(e=>e.id===stored.current.id)){
       live=stored.current;live.work??=W.blank();live.muted??=!live.notify;plan=standardPlan(live);
