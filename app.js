@@ -505,9 +505,13 @@ function cards(all=false,filter){
       `<p>${t('结束专注时，写下一个收获并选择制作复习卡。','집중을 마칠 때 한 줄을 남기고 복습 카드로 만들어 보세요.','Write a takeaway at the end of a session to turn it into a recall card.')}</p>${entries.length?primary('newCard',t('用最新手记制卡','최근 기록으로 만들기','Use latest entry'),'cards'):''}`);
     return;
   }
-  sheet('cards',cardsTitle(),`<h3>${esc(selected.card.q)}</h3>
-    ${btn('reveal',t('查看答案','정답 확인','Reveal answer'),'tag')}
-    <div id="answer" hidden class="stack"><p class="card note">${esc(selected.card.a)}</p>
+  sheet('cards',cardsTitle(),`<div class="recall-question stack tight"><small>${entryName(selected)}</small><h3>${esc(selected.card.q)}</h3></div>
+    <label class="stack tight" id="attemptLabel">${t('这次的回答','이번에 떠올린 답','Your answer')}
+    ${textArea('attempt',t('先想一想，也可以写下来。','먼저 떠올려 보세요. 적어도 좋아요.','Think it through or jot it down.'),'',3)}
+    <small id="attemptHint">${t('仅供自己对照，不会保存。','비교용으로만 쓰고 저장하지 않아요.','Only for comparison. This answer isn’t saved.')}</small></label>
+    ${primary('reveal',t('查看答案','답 확인','Reveal answer'),'cards')}
+    <div id="answer" hidden class="stack"><div class="stack tight"><strong>${t('上次的答案','지난번에 남긴 답','Saved answer')}</strong>
+    <p class="card note" id="savedAnswer" tabindex="-1"></p></div>
     ${primary('remember',t('记住了','기억했어요','Remembered'),'check')}
     ${primary('again',t('10 分钟后再试','10분 후 다시','Again in 10 min'),'back','secondary')}</div>`);
 }
@@ -845,7 +849,12 @@ function actions(action,arg,v,node) {
       if(!q||!a)return toast(t('请填写问题和答案','질문과 답을 입력하세요.','Add a question and answer.'));
       W.card(selected,q,a,Date.now());saveEntry(selected);render();cards();break;
     }
-    case 'reveal':$('#answer').hidden=false;node.hidden=true;$('[data-action="remember"]').focus();break;
+    case 'reveal':{
+      const attempt=$('#attempt');attempt.readOnly=true;
+      $('#attemptLabel').hidden=!attempt.value.trim();$('#attemptHint').hidden=true;
+      $('#savedAnswer').textContent=selected.card.a;
+      $('#answer').hidden=false;node.hidden=true;$('#savedAnswer').focus();break;
+    }
     case 'again':case 'remember':W.rate(selected.card,action==='remember',Date.now());saveEntry(selected);render();cards(false,cardFilter);break;
     case 'room':roomSheet();break;
     case 'join':joinRoom(crypto.randomUUID());break;
