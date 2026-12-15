@@ -104,9 +104,9 @@ function header(){
   return `<header><span class="logo">Focus</span>
     <nav aria-label="${t('主导航','메뉴','Main')}">${['study','journal'].map(k=>btn('tab:'+k,icon(k==='study'?'focus':k,18)+tabName(k)+(k==='study'&&live&&tab!=='study'?'<i class="live-dot"></i>':''),'',k===tab?'aria-current="page"':'')).join('')}</nav>
     <div class="brandrow">
-    ${displaySwitch()}
     ${live&&tab==='study'?symbolButton('quiet',quiet?'shrink':'expand',quiet?t('显示全部','모두 보기','Show controls'):t('极简模式','몰입 모드','Quiet view')):btn('languages',icon('globe',17)+['中','한','EN'][prefs.lang],'lang',`aria-label="${label}" title="${label}"`)}
-    ${symbolButton('settings','gear',settingsTitle())}</div></header>`;
+    ${symbolButton('settings','gear',settingsTitle())}
+    ${displaySwitch()}</div></header>`;
 }
 function languages() {
   sheet('languages',t('语言','언어','Language'),['简体中文','한국어','English'].map((l,i)=>btn('lang:'+i,l+(i===prefs.lang?icon('check',18):''),'item',`aria-pressed="${i===prefs.lang}"`)).join(''));
@@ -411,7 +411,8 @@ function endSheet() {
 function journal(phone=false){
   const later=entries.reduce((a,e)=>a+pendingLater(e).length,0);
   const week=new Date();week.setDate(week.getDate()-6);week.setHours(0,0,0,0);
-  const recent=entries.filter(e=>e.end>=week.getTime()&&!e.demo);
+  // Count explicit actions even in a demo. Time-based recommendations still omit accelerated sessions.
+  const recent=entries.filter(e=>e.end>=week.getTime());
   const steps=recent.reduce((a,e)=>a+W.finished(e.work).length,0);
   const results=recent.filter(e=>e.work?.result?.trim()).length;
   const returns=recent.reduce((a,e)=>a+e.breaks.filter(b=>b.end).length,0);
