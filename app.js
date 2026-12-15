@@ -44,7 +44,25 @@ const paths = {
 const icon = (name, size=20) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[name]}"/></svg>`;
 
 const getLang=()=>['zh','ko','en'].indexOf((new URLSearchParams(location.search).get('lang')||navigator.language||'zh').slice(0,2));
-let prefs={lang:Math.max(0,getLang()),size:16,focusLock:false,preview:false,fast:1,defaults:{},routines:[],theme:'auto',chime:false};
+let prefs={lang:Math.max(0,getLang()),size:16,focusLock:false,preview:false,fast:1,defaults:{},routines:[],theme:'light',chime:false};
+// Presentation links open on ivory even if the host follows a dark system theme.
+// Changing the appearance here stays local to the presentation URL.
+const presentation=location.pathname.endsWith('/demo.html')&&/^https?:$/.test(location.protocol);
+const systemDark=matchMedia('(prefers-color-scheme: dark)');
+function appearance(){
+  const setting=presentation?new URLSearchParams(location.search).get('theme'):prefs.theme;
+  return ['system','dark'].includes(setting)?setting:'light';
+}
+function applyAppearance(){
+  const setting=appearance();
+  const dark=setting==='dark'||(setting==='system'&&systemDark.matches);
+  const root=document.documentElement;
+  const next=dark?'dark':'light';
+  if(root.dataset.theme===next)return;
+  root.dataset.theme=next;
+  $('meta[name="theme-color"]').content=getComputedStyle(root).getPropertyValue('--paper').trim();
+}
+systemDark.addEventListener('change',applyAppearance);
 let entries=[], live=null, tab='study', locked=false, modal='', selected=null, ready=false, persistent=false;
 let plan={name:'',focus:40,rest:5,notify:true}, feedback={score:0,text:''}, draft={}, toastId, recordFilter='', trial=null, guest=false;
 const t=(zh,ko,en)=>[zh,ko,en][prefs.lang];
@@ -305,7 +323,7 @@ function render(){
   const focus=document.activeElement?.dataset?.action;
   const scrollPos=$('.journal-results')?.scrollTop;
   const root=document.documentElement;root.lang=['zh-Hans','ko','en'][prefs.lang];
-  root.dataset.theme=prefs.theme;root.style.setProperty('--scale',prefs.size/16);
+  applyAppearance();root.style.setProperty('--scale',prefs.size/16);
   root.classList.toggle('large',prefs.size>=20);
   if(live?.focusLock)locked=true;
   screenEl.classList.toggle('locked',locked);
@@ -695,7 +713,7 @@ function settings(){
     <div class="card group">
     <label class="between item">${lang}<select id="language">${['简体中文','한국어','English'].map((l,i)=>`<option value="${i}" ${prefs.lang===i?'selected':''}>${l}</option>`).join('')}</select></label>
     <label class="between item">${t('文字大小','글자 크기','Text size')}<select id="size">${[14,16,18,20,22].map(s=>`<option value="${s}" ${prefs.size===s?'selected':''}>${Math.round(s/16*100)}%</option>`).join('')}</select></label>
-    <label class="between item">${t('外观','테마','Appearance')}<select id="theme">${['auto','light','dark'].map((k,i)=>`<option value="${k}" ${prefs.theme===k?'selected':''}>${[t('跟随系统','시스템 설정','System'),t('浅色','라이트','Light'),t('深色','다크','Dark')][i]}</option>`).join('')}</select></label>
+    <label class="between item">${t('外观','테마','Appearance')}<select id="theme">${['light','dark','system'].map((k,i)=>`<option value="${k}" ${appearance()===k?'selected':''}>${[t('象牙白','아이보리','Ivory'),t('深色','다크','Dark'),t('跟随系统','시스템 설정','System')][i]}</option>`).join('')}</select></label>
     ${toggle('chime',t('轻提示音','부드러운 알림음','Gentle chime'),prefs.chime,'bell')}</div>
     <div class="card group">
       ${item('demo',toolsTitle(),'layers')}
@@ -1066,7 +1084,14 @@ document.addEventListener('compositionend',e=>{if(e.target.id==='task')updatePla
 document.addEventListener('change',e=>{
   const {id,value}=e.target;
   if(['language','size','theme'].includes(id)){
-    prefs[id==='language'?'lang':id]=id==='theme'?value:Number(value);savePrefs();render();settings();$('#'+id).focus();
+    if(id==='theme'&&presentation){
+      const url=new URL(location.href);
+      if(value==='light')url.searchParams.delete('theme');else url.searchParams.set('theme',value);
+      history.replaceState(history.state,'',url);
+    }else{
+      prefs[id==='language'?'lang':id]=id==='theme'?value:Number(value);savePrefs();
+    }
+    render();settings();$('#'+id).focus();
   }
   if(id==='rhythmTask')rhythm(Number(value));
 });

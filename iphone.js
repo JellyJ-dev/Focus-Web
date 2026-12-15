@@ -26,7 +26,7 @@ function showDisplay(iphone,fromHistory=false){
   window.scrollTo(0,0);
   $('[data-action="display:'+(iphone?'iphone':'desktop')+'"]')?.focus({preventScroll:true});
 }
-window.addEventListener('popstate',()=>{if(ready)showDisplay(phoneRoute(),true);});
+window.addEventListener('popstate',()=>{if(ready){applyAppearance();showDisplay(phoneRoute(),true);}});
 // Phone sheets stay within the device. Preserve the same dialog and input elements on a redraw.
 function attachSheet(){
   const host=$('#phonePreview .ios-display')||screenEl;
