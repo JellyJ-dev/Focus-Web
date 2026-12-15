@@ -101,7 +101,7 @@ function backupPage() {
     <p>${t('把已结束的手记、笔记、复习卡和常用流程保存为 .focus 文件。可在其他浏览器打开，也可在 Focus 的 iPhone 版中选择「设置」里的「加密转移」。','마친 학습 기록과 메모, 복습 카드, 작업 순서를 .focus 파일에 담아요. 다른 브라우저나 iPhone 앱 설정의 ‘암호화해서 옮기기’에서 열 수 있어요.','Save completed sessions, notes, cards and routines in a .focus file. Open it in another browser or choose Encrypted transfer in Focus settings on iPhone.')}</p>
     <p class="sub">${t('文件不含当前计时、未开始的计划和设置。需要手动复制，两端不会自动同步。','진행 중인 작업과 초안, 설정은 제외돼요. 기기 간에 자동으로 동기화되지는 않아요.','Live sessions, drafts and settings stay here. Changes do not sync automatically.')}</p>
     ${entries.length||prefs.routines.length?primary('makeBackup',t('创建备份','백업 만들기','Create backup'),'share'):''}
-    ${persistent?primary('restoreBackup',restoreTitle(),'back','secondary'):''}`,'settings');
+    ${persistent?primary('restoreBackup',restoreTitle(),'back','secondary'):''}`,'data');
 }
 function backupFields(restore) {
   const label=t('备份密码','백업 암호','Backup password');

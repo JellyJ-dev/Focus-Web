@@ -100,14 +100,14 @@ function phonePlan(){
       `<span>${durationName(k)}</span>${icon('both',14)}<b>${min(plan[k])}</b>`,'ios-time')).join('')}</div>
       <div class="ios-ratio"><i style="width:${100*plan.focus/(plan.focus+plan.rest)}%"></i></div></div>
     ${toggle('notify',t('轻声提醒','조용한 알림','Gentle reminders'),plan.notify,'bell')}
-    ${focusLockSwitch()}
-    ${btn('voice',icon(Speech?'mic':'command',16)+voiceTitle(),'ios-link')}`;
+    ${focusLockSwitch()}`;
 }
 function phoneSetup(){
   const label=t('本次目标','이번 목표','Your goal');
   return `<div class="ios-setup"><div class="ios-line"><label for="task">${icon('pen',15)}${label}</label>
-    ${entries.length?btn('recent',t('最近任务','최근 과제','Recent tasks'),'ios-link'):''}</div>
-    <input id="task" placeholder="${t('想完成什么？','무엇을 끝낼까요?','What will you finish?')}" autocomplete="off" enterkeyhint="done" spellcheck="false" maxlength="90" value="${esc(plan.name)}">
+    ${entries.length?btn('recent',t('最近任务','최근 작업','Recent'),'ios-link'):''}</div>
+    <div class="ios-task-field"><input id="task" placeholder="${t('想完成什么？','무엇을 끝낼까요?','What will you finish?')}" autocomplete="off" enterkeyhint="done" spellcheck="false" maxlength="90" value="${esc(plan.name)}">
+    ${symbolButton('voice',Speech?'mic':'command',voiceTitle())}</div>
     <div id="phonePlan">${phonePlan()}</div></div>`;
 }
 function phoneCue(text){
@@ -153,7 +153,7 @@ function phoneStep(){
 }
 function phoneSession(){
   const r=live.resting;
-  const end=btn('end',t('结束专注','학습 마치기','End session'),'ios-link ios-end');
+  const end=btn('end',t('结束专注','집중 종료','End session'),'ios-link ios-end');
   return `<div class="ios-session">
     <div class="ios-line"><h2 data-phone-phase>${phase()}</h2>${end}</div>
     ${r?`${live.name?`<p class="ios-subtitle">${esc(live.name)}</p>`:''}${cueFor(live)?phoneCue(cueFor(live)):''}`:phoneStep()}
@@ -173,9 +173,9 @@ function phoneView(){
     <main class="ios-scroll" data-screen="${study?action+(live?.work?.small?'small':W.next(live?.work)?.id||''):'journal'}">
       ${!study?journal(true):live?phoneSession():phoneSetup()}
     </main>
-    ${study?btn(action,`<span>${label}</span>`+icon(!live?(prefs.focusLock?'lock':'arrow'):r?'back':'cup',18),'ios-primary ios-main'):''}
+    ${study?btn(action,`<span>${label}</span>`+icon(!live?(prefs.focusLock?'lock':'arrow'):r?'back':'cup',18),live&&!r&&W.next(live.work)?'ios-primary ios-main ios-pause':'ios-primary ios-main'):''}
     <nav class="ios-tabs" aria-label="${phoneTitle()}">
-      ${['study','journal'].map(k=>btn('tab:'+k,icon(k,18)+(k==='study'?t('专注','학습','Study'):tabName(k)),'ios-tab',k===tab?'aria-current="page"':'')).join('')}
+      ${['study','journal'].map(k=>btn('tab:'+k,icon(k,18)+(tabName(k)),'ios-tab',k===tab?'aria-current="page"':'')).join('')}
     </nav>`;
   return `<div class="outside-mode">${displaySwitch()}</div>
     <div class="phone-stage">

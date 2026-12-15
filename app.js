@@ -64,7 +64,7 @@ const iconLabel=(name,label)=>`<span class="row">${icon(name,17)}${label}</span>
 const symbolButton=(a,name,label,c='')=>btn(a,icon(name,20),'iconbtn '+c,`title="${label}" aria-label="${label}"`);
 const closeTitle=()=>t('关闭','닫기','Close');
 const done=()=>t('完成','완료','Done');
-const lockTitle=()=>t('锁定屏幕','화면 잠그기','Lock screen');
+const lockTitle=()=>t('手动锁屏','수동 잠금','Lock manually');
 const settingsTitle=()=>t('设置','설정','Settings');
 const startLabel=()=>t('开始专注','집중 시작','Start focusing');
 const restLabel=()=>t('开始休息','휴식 시작','Take a break');
@@ -76,7 +76,7 @@ const durationName=key=>key==='focus'?t('专注时长','집중 시간','Focus le
 const tabName=a=>({study:t('专注','집중','Focus'),journal:t('手记','기록','Journal'),feedback:t('反馈','의견','Feedback')})[a];
 const rhythmTitle=()=>t('我的节奏','내 리듬 찾기','My rhythm');
 const cardsTitle=()=>t('复习卡','복습 카드','Recall');
-const roomTitle=()=>t('自习室预览','스터디룸 미리보기','Study room preview');
+const roomTitle=()=>t('自习室','스터디룸','Study room');
 const voiceTitle=()=>Speech?t('语音设置','음성으로 설정','Set up by voice'):t('一句话设置','한 문장으로 설정','Quick setup');
 const persist=(id,value)=>persistent?vault.save(id,value):null;
 const persistLive=()=>persist('current',live);
@@ -684,25 +684,29 @@ async function shareFeedback(copy) {
   }
 }
 
+const toolsTitle=()=>t('更多工具','추가 도구','More tools');
+const dataTitle=()=>t('数据与备份','데이터 및 백업','Data & backup');
 function settings(){
   const lang=t('语言','언어','Language');
   sheet('settings',settingsTitle(),`<div class="card group">
     ${focusLockSwitch()}
-    <p class="sub form-note">${t('本段专注计时结束后才能解锁。','집중 시간이 끝나면 잠금을 해제할 수 있어요.','Unlock when the focus timer ends.')}</p>
-    ${toggle('preview',t('锁屏显示返回提示','잠금 화면에 복귀 메모 표시','Show return note on lock screen'),prefs.preview,'book')}</div>
+    <p class="sub form-note">${live&&!live.resting&&!expired()?t('开启后锁定至本段专注结束。','켜면 이번 집중이 끝날 때까지 잠겨요.','Lock now until the timer ends.'):t('计时结束后可解锁。','집중 시간이 끝나면 해제할 수 있어요.','Unlock when focus time ends.')}</p>
+    ${toggle('preview',t('锁屏显示返回提示','잠금 화면에 메모 표시','Show note on lock screen'),prefs.preview,'book')}</div>
     <div class="card group">
     <label class="between item">${lang}<select id="language">${['简体中文','한국어','English'].map((l,i)=>`<option value="${i}" ${prefs.lang===i?'selected':''}>${l}</option>`).join('')}</select></label>
     <label class="between item">${t('文字大小','글자 크기','Text size')}<select id="size">${[14,16,18,20,22].map(s=>`<option value="${s}" ${prefs.size===s?'selected':''}>${Math.round(s/16*100)}%</option>`).join('')}</select></label>
-    <label class="between item">${t('外观','화면 모드','Appearance')}<select id="theme">${['auto','light','dark'].map((k,i)=>`<option value="${k}" ${prefs.theme===k?'selected':''}>${[t('跟随系统','시스템 설정','System'),t('浅色','라이트','Light'),t('深色','다크','Dark')][i]}</option>`).join('')}</select></label>
-    ${toggle('chime',t('轻提示音','부드러운 알림음','Gentle chime'),prefs.chime,'bell')}
-    <p class="sub form-note">${t('计时提醒在页面内显示。锁屏或切到后台后，浏览器可能暂停声音。','시간 알림은 화면에 표시돼요. 잠금 상태나 백그라운드에서는 소리가 멈출 수 있어요.','Reminders appear on this page. Browsers can silence audio in the background or when locked.')}</p></div>
-    <div class="card group">${item('demo',t('计时与锁屏','타이머와 잠금 화면','Timer and lock screen'),'clock')}
-    ${item('feedback',t('体验反馈','사용 의견','Feedback'),'feedback')}</div>
+    <label class="between item">${t('外观','테마','Appearance')}<select id="theme">${['auto','light','dark'].map((k,i)=>`<option value="${k}" ${prefs.theme===k?'selected':''}>${[t('跟随系统','시스템 설정','System'),t('浅色','라이트','Light'),t('深色','다크','Dark')][i]}</option>`).join('')}</select></label>
+    ${toggle('chime',t('轻提示音','부드러운 알림음','Gentle chime'),prefs.chime,'bell')}</div>
+    <div class="card group">
+      ${item('demo',toolsTitle(),'layers')}
+      ${item('data',dataTitle(),'history')}</div>`);
+}
+function dataSheet(){
+  sheet('data',dataTitle(),`
     <div class="card group">${crypto.subtle&&(persistent||entries.length||prefs.routines.length)?item('backup',backupTitle(),'layers'):''}
     ${item('export',t('导出手记统计','기록 통계 내보내기','Export statistics'),'share')}
     ${btn('erase',icon('trash')+t('清除本机手记','이 기기의 기록 삭제','Erase local journal'),'plain danger')}</div>
-    <p class="sub">${persistent?t('记录只保存在此浏览器。清除网站数据前请备份。统计文件只含时长和数量。','이 브라우저에만 저장돼요. 사이트 데이터를 지우기 전에 백업하세요. 통계 파일에는 시간과 횟수만 들어가요.','Records stay in this browser. Back up before clearing site data. Statistics contain durations and counts only.'):t('可通过加密文件保留已完成的学习记录。','완료한 학습 기록은 암호화 파일로 보관할 수 있어요.','You can keep completed work in an encrypted file.')}</p>
-    ${primary('close',done(),'check')}`);
+    <p class="sub">${t('导出的统计只包含时长和数量。','내보낸 통계에는 시간과 횟수만 포함돼요.','Exported statistics contain durations and counts only.')}</p>`,'settings');
 }
 function exportStats() {
   const data=W.summaryStats(entries);
@@ -779,7 +783,7 @@ function roomSheet() {
     (!channel?`<p>${t('浏览器不支持','지원하지 않는 브라우저','Not supported in this browser')}</p>`:room?
     `<div class="card stack tight" id="peers"></div><a class="action" href="./#room=${room}" target="_blank" rel="noopener noreferrer">${t('打开另一个标签页','다른 탭에서 열기','Open another tab')}${icon('external')}</a>
     ${btn('leave',t('退出自习室','나가기','Leave room'),'plain center danger')}`:
-    primary('join',t('创建自习室','스터디룸 만들기','Create room'),'room')),'settings');
+    primary('join',t('创建自习室','스터디룸 만들기','Create room'),'room')),'demo');
   updateRoom();
 }
 function joinRoom(id) {
@@ -809,11 +813,11 @@ function setRate(rate){
   }
   prefs.fast=rate;refreshDemoRate();tick();scheduleTick();
 }
-function demoSheet(){
-  sheet('demo',t('计时演示','타이머 미리보기','Timer preview'),`
-    <p class="sub">${t('加速记录不用于节奏建议。','배속 기록은 리듬 추천에 쓰지 않아요.','Accelerated sessions are excluded from timing suggestions.')}</p>
-    <div class="row wrap">${demoRates.map(rate=>tag('speed:'+rate,rate+'×',speed()===rate)).join('')}</div>
-    ${item('lock',lockTitle(),'lock')}${item('room',roomTitle(),'room')}${primary('close',done(),'check')}`,'settings');
+function toolsSheet(){
+  sheet('demo',toolsTitle(),`<div class="card group">
+    ${item('lock',lockTitle(),'lock')}
+    ${item('room',roomTitle(),'room')}
+    ${item('feedback',t('体验反馈','사용 의견','Feedback'),'feedback')}</div>`,'settings');
 }
 function switchLock(){
   if(focusLockPending()){lockFeedback();return;}
@@ -857,7 +861,8 @@ function actions(action,arg,v,node) {
   switch(action){
     case 'display':showDisplay(arg==='iphone');break;
     case 'speed':setRate(n);break;
-    case 'demo':demoSheet();break;
+    case 'demo':toolsSheet();break;
+    case 'data':dataSheet();break;
     case 'focusLock':toggleFocusLock(node);break;
     case 'lock':switchLock();break;
     case 'lockBreak':
@@ -869,7 +874,7 @@ function actions(action,arg,v,node) {
     case 'languages':languages();break;
     case 'lang':changeLanguage(n);break;
     case 'preview':case 'chime':prefs[action]=!prefs[action];savePrefs();if(action==='chime'&&prefs.chime){audioReady();sound();}node.setAttribute('aria-checked',prefs[action]);break;
-    case 'feedback':sheet('feedback',t('体验反馈','사용 의견','Feedback'),feedbackPage(),'settings');break;
+    case 'feedback':sheet('feedback',t('体验反馈','사용 의견','Feedback'),feedbackPage(),'demo');break;
     case 'star': feedback.score=feedback.score===n?0:n;$$('.stars button').forEach((b,i)=>{b.classList.toggle('filled',i<feedback.score);b.setAttribute('aria-pressed',i+1===feedback.score);});break;
     case 'copyFeedback':case 'shareFeedback':shareFeedback(action==='copyFeedback');break;
     case 'export':exportStats();break;
@@ -878,7 +883,7 @@ function actions(action,arg,v,node) {
     case 'sealBackup':case 'readBackup':handleBackup(action==='readBackup',node);break;
     case 'importBackup':importBackup(node);break;
     case 'erase':sheet('erase',t('清除本机手记？','기록을 모두 지울까요?','Erase this journal?'),
-      `<p>${t('所有已完成的记录、复习卡和常用流程将被删除。正在进行的专注会保留。','저장한 기록, 복습 카드, 작업 순서를 모두 지워요. 지금 하는 집중은 유지돼요.','Removes past sessions, recall cards and routines. Any live session continues.')}</p>`+primary('eraseYes',t('全部删除','모두 삭제','Delete all'),'trash','danger')+btn('settings',t('取消','취소','Cancel'),'plain center'));break;
+      `<p>${t('所有已完成的记录、复习卡和常用流程将被删除。正在进行的专注会保留。','저장한 기록, 복습 카드, 작업 순서를 모두 지워요. 지금 하는 집중은 유지돼요.','Removes past sessions, recall cards and routines. Any live session continues.')}</p>`+primary('eraseYes',t('全部删除','모두 삭제','Delete all'),'trash','danger')+btn('data',t('取消','취소','Cancel'),'plain center'),'data');break;
     case 'eraseYes':{
       const removed=entries.map(e=>['entry-'+e.id,null]);
       entries=[];prefs.defaults={};prefs.routines=[];plan.name='';trial=null;selected=null;

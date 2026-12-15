@@ -390,3 +390,28 @@
   .lock-activity{gap:8px;padding:12px 16px}
 }
 @media(prefers-contrast:more){.unlock-button,.lock-activity{border-color:currentColor}}
+
+/* Keep frequently used actions visible; reserve the footer for the demo clock. */
+.ios-task-field{position:relative}
+.ios-task-field>.iconbtn{position:absolute;right:0;top:50%;transform:translateY(-50%);color:var(--ios-pine)}
+.ios-setup .ios-task-field #task{padding-right:46px}
+.ios-display .ios-main.ios-pause{color:var(--ios-pine);background:var(--ios-soft)}
+.ios-step [data-action=workNote],.ios-step [data-action=clearcue]{font-weight:600}
+.ios-step [data-action=workNote]{text-decoration:underline;text-underline-offset:4px;text-decoration-color:color-mix(in srgb,var(--ios-pine) 40%,transparent)}
+.ios-step .ios-links{gap:0 12px}
+.ios-session .ios-tools .ios-link{min-height:44px}
+.ios-display #overlay .group select{max-width:66%;text-overflow:ellipsis}
+@container phone (height < 730px){
+  .ios-session .ios-clock:not(.resting){margin-block:3px 1px;padding-block:0 8px}
+  .ios-session .ios-clock:not(.resting) .ios-ratio{margin-block:6px}
+  .ios-session .ios-clock:not(.resting) .ios-time-left{font-size:clamp(34px,13cqw,44px)}
+  .ios-step h3{margin-block:4px}
+  .ios-session .ios-step{margin-top:2px}
+  .ios-session .ios-tools{margin-top:0}
+}
+@container phone (height < 640px){
+  .ios-session .ios-clock:not(.resting) .ios-ratio{display:none}
+  .ios-session .ios-clock:not(.resting) small{margin-top:3px}
+  .ios-session .ios-clock:not(.resting){padding-block-end:6px}
+}
+.ios-primary.ios-pause+nav{margin-top:7px}

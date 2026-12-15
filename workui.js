@@ -93,7 +93,7 @@ function setupPlan() {
     ${list.length?`<div class="between overline"><span>${planTitle()}</span>${btn('editSteps',icon('pen',15)+t('编辑','편집','Edit'),'plain small')}</div>
         <ol class="preview-steps">${list.slice(0,3).map((s,i)=>`<li><span>${i+1}</span><span>${esc(s.title)}</span></li>`).join('')}</ol>
         ${list.length>3?btn('editSteps',t('查看全部 '+list.length+' 步','전체 '+list.length+'단계 보기','See all '+list.length+' steps'),'plain small'):''}`:
-      `<div class="plan-empty"><p>${t('选择上面的任务类型，自动列出三步计划。','위에서 유형을 고르면 세 단계를 제안해요.','Pick a routine above for three suggested steps.')}</p>
+      `<div class="plan-empty">
         ${btn('editSteps',icon('plus',18)+t('自己写步骤','직접 단계 적기','Add your own steps'),'plain')}</div>`}
     ${btn('taskCards',icon('cards',17)+'<span data-review-count></span>','plain','hidden')}
     ${trial?`<div class="between trial"><span>${t('本次试用','이번에만 적용','Trying once')} · ${min(trial.focus)} / ${min(trial.rest)}</span>${btn('cancelTrial',undoLabel(),'plain')}</div>`:''}
