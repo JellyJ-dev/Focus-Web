@@ -77,7 +77,6 @@ function setupPlan() {
   const list=work.steps;
   const preset=modes();
   const last=W.findTask(entries,plan.name);
-  const due=entries.filter(e=>W.key(e.name)===W.key(plan.name)&&e.card?.due<=Date.now()).length;
   const next=last?.step;
   return `<section class="brief">
     <div class="between overline"><label for="task">${t('本次目标','이번 목표','Your goal')}</label>
@@ -96,7 +95,7 @@ function setupPlan() {
         ${list.length>3?btn('editSteps',t('查看全部 '+list.length+' 步','전체 '+list.length+'단계 보기','See all '+list.length+' steps'),'plain small'):''}`:
       `<div class="plan-empty"><p>${t('选择上面的任务类型，自动列出三步计划。','위에서 유형을 고르면 세 단계를 제안해요.','Pick a routine above for three suggested steps.')}</p>
         ${btn('editSteps',icon('plus',18)+t('自己写步骤','직접 단계 적기','Add your own steps'),'plain')}</div>`}
-    ${due?btn('taskCards',icon('cards',17)+t('复习 '+due+' 张卡片',due+'장 복습하기','Review '+due+' due'),'plain'):''}
+    ${btn('taskCards',icon('cards',17)+'<span data-review-count></span>','plain','hidden')}
     ${trial?`<div class="between trial"><span>${t('本次试用','이번에만 적용','Trying once')} · ${min(trial.focus)} / ${min(trial.rest)}</span>${btn('cancelTrial',undoLabel(),'plain')}</div>`:''}
     </div>
   </section>`;
@@ -312,7 +311,7 @@ function workActions(action,arg,v) {
     case 'activeLater':activeLater();break;
     case 'allLater':allLater();break;
     case 'laterDone':case 'promote':laterAction(action,arg,Number(v));break;
-    case 'taskCards':cards(false,plan.name);break;
+    case 'taskCards':cards(false,W.key(plan.name)?plan.name:undefined);break;
     case 'workNote':workNote();break;
     case 'writeDone':closeSheet();toggleStep(live.work.steps.indexOf(W.next(live.work)));break;
     case 'cancelTrial':Object.assign(plan,trial.before);trial=null;updateWork();break;

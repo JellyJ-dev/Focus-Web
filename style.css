@@ -345,6 +345,7 @@ body:has(#overlay:not([hidden])){overflow:hidden}
 .step-actions .complete:last-child{font-weight:480;color:var(--muted)}
 .read-back{font-size:1.13rem;color:var(--pine);margin-top:10px}
 .step-note,.source-note p{font-size:.96rem;white-space:pre-wrap;color:var(--pine);margin:0 0 7px 26px}
+.first-back{display:block;margin:0 0 4px 26px;color:var(--pine);font-weight:600}
 .source-note p{margin:5px 0 7px}
 #cardPrompt{display:grid;gap:6px}
 @media(max-width:760px){.active:has(.read-back) .dial{width:min(68%,190px)}}

@@ -95,9 +95,24 @@ const FocusWork = (() => {
   function focusTime(e,now=Date.now()) {
     return Math.max(0,Math.floor((totalMs(e,e.start,e.end||now)-restMs(e,e.end||now))/1000));
   }
+  // Match only explicit checks made between a return and the next break.
+  // A null means no recorded step in that interval, including work on paper.
+  function firstStepsBack(e) {
+    const steps=finished(e.work).sort((a,b)=>a.done-b.done);
+    let cursor=0;
+    return e.breaks.map((pause,i)=>{
+      if(!pause.end||pause.end<pause.start)return null;
+      while(cursor<steps.length&&steps[cursor].done<=pause.end)cursor++;
+      const s=steps[cursor],next=e.breaks[i+1];
+      if(!s||s.done>e.end||(next&&s.done>=next.start))return null;
+      cursor++;
+      return {step:s,returned:pause.end,seconds:Math.floor(totalMs(e,pause.end,s.done)/1000)};
+    });
+  }
   function summaryStats(entries) {
     return entries.map(e=>({focusSeconds:focusTime(e),restSeconds:Math.floor(restMs(e,e.end)/1000),
       breaks:e.breaks.length,returns:e.breaks.filter(b=>b.end).length,extensions:e.breaks.reduce((n,b)=>n+b.extensions,0),
+      firstStepAfterReturnSeconds:firstStepsBack(e).map(match=>match?.seconds??null),
       stepsDone:finished(e.work).length,stepsPlanned:e.work?.steps.length||0,later:e.work?.later.length||0}));
   }
   // One vote per session. A timer expiring, a partial break or an unrelated
@@ -165,6 +180,6 @@ const FocusWork = (() => {
     return draft;
   }
   return {interpretPlan,context,response,studyQuestion,key,step,blank,pending,next,finished,fromLines,prepare,replacePending,carry,toggle,beginSmall,park,later,findTask,openTasks,
-    card,rate,totalMs,restMs,focusTime,summaryStats,rhythm};
+    card,rate,totalMs,restMs,focusTime,firstStepsBack,summaryStats,rhythm};
 })();
 if(typeof module!=='undefined') module.exports=FocusWork;

@@ -235,7 +235,7 @@ function render(){
     if(current)current.focus({preventScroll:true});
     else $('.main-action button')?.focus({preventScroll:true});
   }
-  tick();scheduleTick();
+  tick();scheduleTick();refreshReviewCount();
 }
 function setDeadline(seconds){
   live.length=seconds;live.until=Date.now()+seconds*1000/speed();
@@ -392,7 +392,6 @@ function endSheet() {
 }
 
 function journal(){
-  const due=entries.filter(e=>e.card&&e.card.due<=Date.now()).length;
   const later=entries.reduce((a,e)=>a+pendingLater(e).length,0);
   const week=new Date();week.setDate(week.getDate()-6);week.setHours(0,0,0,0);
   const recent=entries.filter(e=>e.end>=week.getTime()&&!e.demo);
@@ -409,7 +408,7 @@ function journal(){
         <p>${t(`完成 ${steps} 步，留下 ${results} 条收获。`,`${steps}단계를 마치고 \n${results}개의 생각을 남겼어요.`,`${steps} steps done, ${results} takeaway${results===1?'':'s'} saved.`)}</p>
         <small>${t(`休息后主动返回 ${returns} 次`,`휴식 후 ${returns}회 복귀`,`${returns} confirmed return${returns===1?'':'s'} from breaks`)}</small>
       </div>`:''}
-      <div class="journal-tools">${btn('cards',icon('cards',18)+cardsTitle()+(due?' ('+due+')':''),'plain')}
+      <div class="journal-tools">${btn('cards',icon('cards',18)+cardsTitle()+'<span data-review-count></span>','plain')}
       ${later?btn('allLater',icon('inbox',18)+laterTitle()+' ('+later+')','plain'):''}
       ${btn('rhythm',icon('rhythm',18)+rhythmTitle(),'plain')}</div>
     </aside>
@@ -442,7 +441,16 @@ function recordList(){
 }
 function record(){
   const e=selected,w=e.work;
-  const rows=(w?.steps||[]).map(s=>`<div class="row task-row">${icon(s.done?'checked':'circle',18)}<span>${esc(s.title)}</span></div>${s.note&&s.note.trim()!==w?.result?`<p class="note step-note">${esc(s.note)}</p>`:''}`).join('');
+  const first=new Map(W.firstStepsBack(e).filter(Boolean).map(m=>[m.step.id,m.returned]));
+  const rows=(w?.steps||[]).map(s=>{
+    const at=first.get(s.id);
+    const status=at?t(`${clock(at)} 返回后，${clock(s.done)} 首先完成这一步`,
+      `${clock(at)} 복귀 후 ${clock(s.done)}에 처음 마친 단계`,
+      `First step after returning at ${clock(at)} · Done at ${clock(s.done)}`):'';
+    return `<div class="row task-row">${icon(s.done?'checked':'circle',18)}<span>${esc(s.title)}</span></div>
+      ${status?`<small class="first-back">${status}</small>`:''}
+      ${s.note&&s.note.trim()!==w?.result?`<p class="note step-note">${esc(s.note)}</p>`:''}`;
+  }).join('');
   sheet('record',entryName(e),`<div class="stack tight">
     <p class="sub">${date(e.start)} · ${clock(e.start)} – ${clock(e.end)}</p>
     ${rows?`<strong>${netSteps(e)}</strong>${rows}`:''}
@@ -495,7 +503,32 @@ function makeCard(){
     ${primary('saveCard',t('保存卡片','카드 저장','Save card'),'check')}
     ${e.card?btn('removeCard',t('删除卡片','카드 삭제','Delete card'),'plain center danger'):''}`,'record');
 }
-let cardFilter;
+let cardFilter,reviewTimer;
+// Update only the shortcut. Never rebuild a typing field, open a sheet over
+// someone's work or sound an alert when a card becomes due.
+function refreshReviewCount(){
+  clearTimeout(reviewTimer);
+  if(!ready)return;
+  const target=$('#app [data-review-count]');
+  if(!target)return;
+  const task=tab==='study'?W.key(plan.name):'';
+  const now=Date.now();
+  let due=0,next=Infinity,waiting=false;
+  for(const e of entries){
+    if(!e.card)continue;
+    if(e.card.due<=now){
+      if(!task||W.key(e.name)===task)due++;
+      if(modal==='cards'&&(!cardFilter||W.key(cardFilter)===W.key(e.name)))waiting=true;
+    }else next=Math.min(next,e.card.due);
+  }
+  if(tab==='study'){
+    target.textContent=t('复习 '+due+' 张卡片',due+'장 복습하기','Review '+due+(due===1?' card':' cards'));
+    target.closest('button').hidden=!due;
+  }else target.textContent=due?' ('+due+')':'';
+  if(document.hidden)return;
+  if(waiting&&$('#overlay [data-action="practice"]'))cards(false,cardFilter);
+  if(Number.isFinite(next))reviewTimer=setTimeout(refreshReviewCount,Math.min(2147483647,Math.max(50,next-now)));
+}
 function cards(all=false,filter){
   cardFilter=filter;
   const list=entries.filter(e=>e.card&&(filter==null||W.key(e.name)===W.key(filter))).sort((a,b)=>a.card.due-b.card.due);
@@ -710,6 +743,7 @@ function updatePlanName(name){
     const choices=temp.content.querySelector('.templates');
     if(choices&&$('.templates'))$('.templates').replaceWith(choices);
     oldContent.replaceWith(temp.content.querySelector('#planContent'));
+    refreshReviewCount();
     if($('.timer-panel')){$('.timer-panel').outerHTML=timerPanel();tick();}
   }
   persistDesk();
@@ -948,8 +982,8 @@ document.addEventListener('keydown',e=>{
     if(e.key.toLowerCase()==='f'){quiet=!quiet;render();}
   }
 });
-document.addEventListener('visibilitychange',()=>{tick();scheduleTick();});
-window.addEventListener('pageshow',()=>{if(ready){tick();scheduleTick();}});
+document.addEventListener('visibilitychange',()=>{tick();scheduleTick();refreshReviewCount();});
+window.addEventListener('pageshow',()=>{if(ready){tick();scheduleTick();refreshReviewCount();}});
 window.addEventListener('storage-failed',()=>{persistent=false;render();toast(t('当前仅在内存中保存','이 탭에서만 임시 저장됩니다.','Saving in memory only.'));});
 window.addEventListener('storage-conflict',()=>{persistent=false;conflict=true;render();});
 async function boot(){
