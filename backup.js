@@ -72,14 +72,15 @@ const FocusBackup=(()=>{
     }finally{bytes.fill(0);}
   }
   function additions(archive,history,library,activeID) {
-    const seen=new Set(history.map(e=>e.id)), names=new Set(library.map(r=>r.name.normalize('NFKC').trim().toLowerCase()));
-    const ids=new Set(library.map(r=>r.id));
-    if(activeID)seen.add(activeID);
-    const entries=archive.entries.filter(e=>{if(seen.has(e.id))return false;seen.add(e.id);return true;});
+    const seen=new Set(history.map(e=>e.id.toLowerCase())), names=new Set(library.map(r=>r.name.normalize('NFKC').trim().toLowerCase()));
+    const ids=new Set(library.map(r=>r.id.toLowerCase()));
+    if(activeID)seen.add(activeID.toLowerCase());
+    const entries=archive.entries.filter(e=>{const id=e.id.toLowerCase();if(seen.has(id))return false;seen.add(id);return true;});
     const routines=archive.routines.filter(r=>{
       const name=r.name.normalize('NFKC').trim().toLowerCase();
-      if(ids.has(r.id)||names.has(name))return false;
-      names.add(name);ids.add(r.id);return true;
+      const id=r.id.toLowerCase();
+      if(ids.has(id)||names.has(name))return false;
+      names.add(name);ids.add(id);return true;
     });
     return {entries,routines};
   }
@@ -97,8 +98,8 @@ function discardBackup(){
 function backupPage() {
   discardBackup();
   sheet('backup',backupTitle(),`
-    <p>${t('把已结束的专注记录、笔记、复习卡和常用流程保存到一个加密文件。可在另一台设备的 Focus 网页中恢复。','마친 작업과 메모, 복습 카드, 자주 쓰는 순서를 암호화 파일에 담아요. 다른 기기의 Focus 웹에서도 열 수 있어요.','Move completed sessions, notes, recall cards and routines to another browser with an encrypted file.')}</p>
-    <p class="sub">${t('不含当前计时、未开始的计划和设置。文件和密码均由你保管。','진행 중인 집중, 시작 전 계획, 설정은 제외돼요. 파일과 암호는 직접 보관하세요.','Live sessions, unstarted plans and settings stay here. Keep the file and password safe.')}</p>
+    <p>${t('把已结束的手记、笔记、复习卡和常用流程保存为 .focus 文件。可在其他浏览器打开，也可在 Focus 的 iPhone 版中选择「设置」里的「加密转移」。','마친 학습 기록과 메모, 복습 카드, 작업 순서를 .focus 파일에 담아요. 다른 브라우저나 iPhone 앱 설정의 ‘암호화해서 옮기기’에서 열 수 있어요.','Save completed sessions, notes, cards and routines in a .focus file. Open it in another browser or choose Encrypted transfer in Focus settings on iPhone.')}</p>
+    <p class="sub">${t('文件不含当前计时、未开始的计划和设置。需要手动复制，两端不会自动同步。','진행 중인 작업과 초안, 설정은 제외돼요. 기기 간에 자동으로 동기화되지는 않아요.','Live sessions, drafts and settings stay here. Changes do not sync automatically.')}</p>
     ${entries.length||prefs.routines.length?primary('makeBackup',t('创建备份','백업 만들기','Create backup'),'share'):''}
     ${persistent?primary('restoreBackup',restoreTitle(),'back','secondary'):''}`,'settings');
 }

@@ -1,9 +1,9 @@
 'use strict';
 // Cache the static app only. No entries, query content or other projects on the
 // same GitHub Pages host are added to this cache.
-const version='focus-desk-20261215-5';
-const paths=['./','index.html','app.js?v=5','work.js?v=5','workui.js?v=5','vault.js?v=5',
-  'style.css?v=5','backup.js?v=5','icon.svg','icon-192.png','icon-512.png','app.webmanifest'];
+const version='focus-desk-20261215-6';
+const paths=['./','index.html','app.js?v=6','work.js?v=6','workui.js?v=6','vault.js?v=6',
+  'style.css?v=6','backup.js?v=6','icon.svg','icon-192.png','icon-512.png','app.webmanifest'];
 const assets=new Set(paths.map(p=>new URL(p,self.registration.scope).href));
 self.addEventListener('install',e=>{
   e.waitUntil(caches.open(version).then(c=>c.addAll(paths.map(p=>new Request(p,{cache:'reload'})))));

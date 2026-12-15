@@ -56,7 +56,7 @@ const primary=(a,title,sym='arrow',c='')=>btn(a,`<span>${title}</span>`+icon(sym
 const item=(a,title,sym)=>btn(a,icon(sym)+`<span class="grow">${title}</span>`+icon('next',16),'item');
 const toggle=(a,title,value,sym)=>btn(a,`<span class="row">${sym?icon(sym,18):''}${title}</span><span class="switch"></span>`,'toggle',`role="switch" aria-checked="${value}"`);
 const tag=(a,label,on=false)=>btn(a,label,'tag'+(on?' on':''),`aria-pressed="${on}"`);
-const textArea=(id,placeholder,value='',rows=3)=>`<textarea id="${id}" rows="${rows}" maxlength="800" autocomplete="off" spellcheck="false" aria-label="${placeholder}" placeholder="${placeholder}">${esc(value)}</textarea>`;
+const textArea=(id,placeholder,value='',rows=3)=>`<textarea id="${id}" rows="${rows}" maxlength="800" autocomplete="off" spellcheck="false" aria-label="${esc(placeholder)}" placeholder="${esc(placeholder)}">${esc(value)}</textarea>`;
 const iconLabel=(name,label)=>`<span class="row">${icon(name,17)}${label}</span>`;
 const symbolButton=(a,name,label,c='')=>btn(a,icon(name,20),'iconbtn '+c,`title="${label}" aria-label="${label}"`);
 const closeTitle=()=>t('关闭','닫기','Close');
