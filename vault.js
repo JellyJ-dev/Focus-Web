@@ -1,62 +1,102 @@
-// Store only encrypted journal entries and settings. If storage is blocked, stay in memory.
+'use strict';
+// The key is non-exportable. Only ciphertext and non-personal version counters
+// are stored. A revision check prevents a stale tab overwriting a newer session.
 const vault = (() => {
-  let db, key, queue = Promise.resolve();
-  const request = r => new Promise((resolve, reject) => {
-    r.onsuccess = () => resolve(r.result);
-    r.onerror = () => reject(r.error);
+  let db, key, revision=0, queue=Promise.resolve(), isolated=false;
+  const legacy='focus-web-current';
+  const req = r=>new Promise((resolve,reject)=>{
+    r.onsuccess=()=>resolve(r.result);
+    r.onerror=()=>reject(r.error);
   });
-  function store(mode = 'readonly') {
-    return db.transaction('records', mode).objectStore('records');
-  }
-  async function open() {
-    const req = indexedDB.open('focus-web-v1', 1);
-    req.onupgradeneeded = () => req.result.createObjectStore('records');
-    db = await request(req);
-    const candidate = await crypto.subtle.generateKey({name:'AES-GCM', length:256}, false, ['encrypt','decrypt']);
-    const s = store('readwrite');
-    key = await request(s.get('key'));
-    if (!key) {
-      key = candidate;
-      await request(s.add(key,'key'));
-    }
-    const journal = await request(store().getAll(IDBKeyRange.bound('entry-', 'entry-~')));
-    const prefs = await request(store().get('prefs'));
-    const current = sessionStorage.getItem('focus-web-current');
-    return {
-      entries:await Promise.all(journal.map(decode)),
-      prefs:prefs && await decode(prefs),
-      current:current && await decode(new Uint8Array(JSON.parse(current)))
-    };
-  }
-  async function encode(value) {
-    const iv = crypto.getRandomValues(new Uint8Array(12));
-    const data = new TextEncoder().encode(value);
-    const encrypted = await crypto.subtle.encrypt({name:'AES-GCM',iv}, key, data);
-    const out = new Uint8Array(12 + encrypted.byteLength);
-    out.set(iv); out.set(new Uint8Array(encrypted),12);
+  const complete = tx=>new Promise((resolve,reject)=>{
+    tx.oncomplete=()=>resolve();
+    tx.onabort=()=>reject(tx.error || new Error('Storage transaction aborted'));
+  });
+  const records = (mode='readonly')=>db.transaction('records',mode).objectStore('records');
+  async function encode(json) {
+    const iv=crypto.getRandomValues(new Uint8Array(12));
+    const cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,new TextEncoder().encode(json));
+    const out=new Uint8Array(12+cipher.byteLength);
+    out.set(iv);out.set(new Uint8Array(cipher),12);
     return out;
   }
-  async function decode(data) {
-    const plain = await crypto.subtle.decrypt({name:'AES-GCM',iv:data.slice(0,12)}, key, data.slice(12));
+  async function decode(bytes) {
+    if(!bytes) return null;
+    const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.slice(0,12)},key,bytes.slice(12));
     return JSON.parse(new TextDecoder().decode(plain));
   }
-  function save(id, value) {
-    const json = JSON.stringify(value);
-    queue = queue.then(async () => {
-      const bytes = value == null ? null : await encode(json);
-      if (id === 'current') {
-        if (bytes) sessionStorage.setItem('focus-web-current', JSON.stringify(Array.from(bytes)));
-        else sessionStorage.removeItem('focus-web-current');
-      } else {
-        const s = store('readwrite');
-        if (bytes) s.put(bytes,id);
-        else s.delete(id);
-        await new Promise((resolve,reject) => {
-          s.transaction.oncomplete = resolve;
-          s.transaction.onabort = () => reject(s.transaction.error);
-        });
-      }
-    }).catch(() => window.dispatchEvent(new Event('storage-failed')));
+  async function read() {
+    const store=records();
+    const [journal,settings,current,rev,desk]=await Promise.all([
+      req(store.getAll(IDBKeyRange.bound('entry-','entry-~'))), req(store.get('prefs')),
+      req(store.get('current')),req(store.get('revision')),req(store.get('desk'))
+    ]);
+    revision=rev||0;
+    const [entries,prefs,active,setup]=await Promise.all([
+      Promise.all(journal.map(decode)),decode(settings),decode(current),decode(desk)
+    ]);
+    return {entries,prefs,current:active,desk:setup};
   }
-  return {open, save};
+  async function open(roomGuest=false) {
+    if(roomGuest) {
+      // Guests on the same origin should not inherit another tab's live session.
+      isolated=true;
+      return {entries:[],prefs:null,current:null,desk:null};
+    }
+    const dbReq=indexedDB.open('focus-web-v1',1);
+    dbReq.onupgradeneeded=()=>dbReq.result.createObjectStore('records');
+    db=await req(dbReq);
+    db.onversionchange=()=>db.close();
+    const candidate=await crypto.subtle.generateKey({name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+    const store=records('readwrite'),done=complete(store.transaction);
+    key=await req(store.get('key'));
+    if(!key){key=candidate;store.add(key,'key');}
+    await done;
+    const state=await read();
+    // Previous releases encrypted the running timer in sessionStorage.
+    let prior;
+    try { prior=sessionStorage.getItem(legacy); } catch { /* optional legacy storage */ }
+    if(prior) {
+      const old=await decode(new Uint8Array(JSON.parse(prior)));
+      if(!state.current&&!state.entries.some(e=>e.id===old.id)) {
+        state.current=old;
+        await commit([['current',JSON.stringify(old)]]);
+      }
+      if(state.current?.id===old.id||state.entries.some(e=>e.id===old.id))sessionStorage.removeItem(legacy);
+    }
+    return state;
+  }
+  let stale=false;
+  async function commit(batch) {
+    if(stale||isolated)return false;
+    const sealed=await Promise.all(batch.map(async ([id,json])=>[id,json==null?null:await encode(json)]));
+    const s=records('readwrite'),done=complete(s.transaction);
+    const actual=await req(s.get('revision'))||0;
+    if(revision!==actual) {
+      stale=true;
+      await done;
+      window.dispatchEvent(new Event('storage-conflict'));
+      return false;
+    }
+    for(const [id,bytes] of sealed) {
+      if(bytes) s.put(bytes,id);
+      else s.delete(id);
+    }
+    s.put(actual+1,'revision');
+    await done;
+    revision=actual+1;
+    return true;
+  }
+  function saveMany(pairs) {
+    // Snapshot before queuing, including text changes while an earlier write runs.
+    const batch=pairs.map(([id,value])=>[id,value==null?null:JSON.stringify(value)]);
+    queue=queue.then(()=>commit(batch)).catch(()=>{
+      stale=true;
+      window.dispatchEvent(new Event('storage-failed'));
+      return false;
+    });
+    return queue;
+  }
+  const save=(id,value)=>saveMany([[id,value]]);
+  return {open,save,saveMany,flush:()=>queue};
 })();
