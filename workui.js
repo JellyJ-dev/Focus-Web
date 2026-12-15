@@ -56,7 +56,7 @@ function workNote(){
     <p>${esc(hide&&question?question:s.title)}</p>
     ${!hide&&W.context(w).length?`<details ${w.kind==='write'?'open':''}><summary>${t('前面写的内容','앞 단계에서 쓴 내용','Previous notes')}</summary>${stepNotes(w)}</details>`:''}
     ${textArea('outputNote',label,s.note,5)}
-    <small>${t('输入时自动保存，计时继续。','쓰는 동안 자동으로 저장돼요. 타이머는 계속돼요.','Autosaves as you type. The timer continues.')}</small>
+    <small>${t('写笔记时，计时继续。','메모하는 동안에도 타이머는 계속돼요.','The timer continues while you write.')}</small>
     ${primary('writeDone',markLabel(),'check')}
     ${btn('close',t('留在这一步','이 단계 계속하기','Stay on this step'),'plain center')}`);
   $('#outputNote').focus();
@@ -239,7 +239,7 @@ function workspace(w,s) {
     solve:[t('已知什么？要求什么？','알고 있는 값과 구할 값을 적어 보세요.','What do you know and what do you need?'),t('写出第一步推导。','첫 식부터 적어 보세요.','Start with one equation.'),t('下次要留意什么？','다음에 꼭 확인할 부분은 무엇인가요?','What will you double-check next time?')]
   };
   const hint=hints[w.kind]?.[s.index]||t('写下进展或想法，可留空。','생각이나 진행 상황을 남겨도 좋아요.','Jot down an idea or record your progress.');
-  const saved=persistent?t('自动保存','자동 저장','Autosave'):t('仅本次','임시 저장','Temporary');
+  const saved=persistent?t('自动保存','자동 저장','Autosave'):'';
   const expand=t('展开书写','넓게 쓰기','Expand editor');
   const useEarlier=(w.kind==='write'||w.kind==='solve')&&W.context(w).length;
   return `${useEarlier?`<details class="prior-notes"><summary>${t('查看前面的笔记','앞에서 쓴 내용 보기','View previous notes')}</summary>${stepNotes(w)}</details>`:''}

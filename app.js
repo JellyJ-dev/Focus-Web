@@ -5,6 +5,8 @@ const screenEl = $('.screen'), app = $('#app'), overlay = $('#overlay');
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clamp = (v,max=180) => Math.min(max,Math.max(1,Math.round(Number(v)||1)));
 const paths = {
+  desktop:'M4 3h16q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V5q0-2 2-2ZM12 17v4m-5 0h10',
+  phone:'M8 2h8q3 0 3 3v14q0 3-3 3H8q-3 0-3-3V5q0-3 3-3zM10 5h4M10 19h4',
   lock:'M6 10h12q2 0 2 2v8q0 2-2 2H6q-2 0-2-2v-8q0-2 2-2M7.5 10V7a4.5 4.5 0 0 1 9 0v3M12 15v2',
   gear:'M10 2h4l.6 2.5 2 .9 2.3-1.3 2.5 3-1.6 2 .5 2.1L23 12l-.7 3.8-2.7.1-1.2 1.8.5 2.6-3.6 1.7-1.6-2.1h-3.4L8.7 22l-3.6-1.7.5-2.6-1.2-1.8-2.7-.1L1 12l2.7-.8.5-2.1-1.6-2 2.5-3 2.3 1.3 2-.9ZM16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0',
   study:'M12 6Q8 3 2 4.5v15Q7 18 12 21q5-3 10-1.5v-15Q16 3 12 6v15M5 9l4 .7M5 13l4 .7',
@@ -42,7 +44,7 @@ const icon = (name, size=20) => `<svg width="${size}" height="${size}" viewBox="
 
 const getLang=()=>['zh','ko','en'].indexOf((new URLSearchParams(location.search).get('lang')||navigator.language||'zh').slice(0,2));
 let prefs={lang:Math.max(0,getLang()),size:16,preview:false,fast:1,defaults:{},routines:[],theme:'auto',chime:false};
-let entries=[], live=null, tab='study', locked=false, modal='', selected=null, ready=false, persistent=false, conflict=false;
+let entries=[], live=null, tab='study', locked=false, modal='', selected=null, ready=false, persistent=false;
 let plan={name:'',focus:40,rest:5,notify:true}, feedback={score:0,text:''}, draft={}, toastId, recordFilter='', trial=null, guest=false;
 const t=(zh,ko,en)=>[zh,ko,en][prefs.lang];
 const locale=()=>['zh-CN','ko-KR','en-US'][prefs.lang];
@@ -85,7 +87,7 @@ function toast(message,undo='') {
   node.hidden=false;clearTimeout(toastId);toastId=setTimeout(()=>{node.hidden=true;node.replaceChildren();},undo?5500:2900);
 }
 const speed=()=>live?.speed||prefs.fast||1;
-const secondsLeft=()=>live?Math.max(0,Math.ceil((live.until-Date.now())*speed()/1000)):plan.focus*60;
+const secondsLeft=()=>live?Math.max(0,Math.ceil(Math.round((live.until-Date.now())*speed())/1000)):plan.focus*60;
 const muted=()=>live&&!live.resting&&(live.muted??!live.notify);
 const expired=()=>live&&!muted()&&secondsLeft()===0;
 const phase=()=>!live?t('专注时长','집중 시간','Focus time'):live.resting?
@@ -102,6 +104,7 @@ function header(){
   return `<header><span class="logo">Focus</span>
     <nav aria-label="${t('主导航','메뉴','Main')}">${['study','journal'].map(k=>btn('tab:'+k,icon(k==='study'?'focus':k,18)+tabName(k)+(k==='study'&&live&&tab!=='study'?'<i class="live-dot"></i>':''),'',k===tab?'aria-current="page"':'')).join('')}</nav>
     <div class="brandrow">
+    ${displaySwitch()}
     ${live&&tab==='study'?symbolButton('quiet',quiet?'shrink':'expand',quiet?t('显示全部','모두 보기','Show controls'):t('极简模式','몰입 모드','Quiet view')):btn('languages',icon('globe',17)+['中','한','EN'][prefs.lang],'lang',`aria-label="${label}" title="${label}"`)}
     ${symbolButton('settings','gear',settingsTitle())}</div></header>`;
 }
@@ -204,10 +207,13 @@ function tick() {
   }
   if($('.track i'))$('.track i').style.width=fraction*100+'%';
   if($('#checkin'))$('#checkin').hidden=!expired();
-  if(live?.work?.small&&$('[data-small]')){
+  let smallText='';
+  if(live?.work?.small){
     const sec=Math.max(0,Math.ceil(120-activeMs(live,live.work.small.start,now)/1000));
-    setText('[data-small]',sec?t('先试两分钟','딱 2분만','Small start')+' · '+fmt(sec):t('两分钟到了，按自己的节奏继续','2분이 지났어요. 내 속도로 이어가세요.','Two minutes in. Continue at your pace.'));
+    smallText=sec?t('先试两分钟','딱 2분만','Small start')+' · '+fmt(sec):t('两分钟到了，按自己的节奏继续','2분이 지났어요. 내 속도로 이어가세요.','Two minutes in. Continue at your pace.');
+    setText('[data-small]',smallText);
   }
+  tickPreview({now,left,digits,until,fraction,phaseText:phase(),smallText});
   if(expired()&&live.alerted!==live.until){
     live.alerted=live.until;persistLive();
     if(live.notify){toast(phase());sound();}
@@ -216,29 +222,40 @@ function tick() {
 let tickID;
 function scheduleTick(){
   clearTimeout(tickID);
-  if(!live&&!locked)return;
+  if(!live&&!locked){
+    if(phoneOpen&&!document.hidden)tickID=setTimeout(()=>{tick();scheduleTick();},60010-Date.now()%60000);
+    return;
+  }
   const ms=document.hidden&&live&&!expired()&&!muted()?Math.max(200,live.until-Date.now()):1000/speed();
   tickID=setTimeout(()=>{tick();scheduleTick();},Math.max(50,Math.min(ms,60000)));
 }
+function restoredAction(action){
+  return $$('#app [data-action]').find(el=>el.dataset.action===action&&el.getClientRects().length);
+}
 function render(){
+  const inPhone=!!document.activeElement?.closest('#phonePreview');
+  const io=$('.ios-scroll'),oldView=io?.dataset.screen,oldOffset=io?.scrollTop;
   const focus=document.activeElement?.dataset?.action;
   const scrollPos=$('.journal-results')?.scrollTop;
   const root=document.documentElement;root.lang=['zh-Hans','ko','en'][prefs.lang];
   root.dataset.theme=prefs.theme;root.style.setProperty('--scale',prefs.size/16);
   root.classList.toggle('large',prefs.size>=20);
   screenEl.classList.toggle('locked',locked);
-  const warning=!persistent?`<div class="warning" role="status">${guest?t('自习室访客预览，关闭后记录消失。','스터디룸 미리보기입니다. 닫으면 기록이 사라져요.','Guest preview. Records disappear when closed.'):conflict?t('另一标签页已修改记录。请复制未保存的文字后刷新。','다른 탭에서 변경했어요. 저장하지 않은 글을 복사하고 새로고침하세요.','Changes in another tab. Copy unsaved text before reloading.'):t('仅临时保存，刷新后记录会丢失。','임시 저장 중입니다. 새로고침하면 기록이 사라져요.','Temporary only. Reloading will clear your work.')}</div>`:'';
-  app.innerHTML=warning+(locked?lockScreen():header()+(tab==='study'?study():journal()));
+  app.classList.toggle('phone-mode',phoneOpen);
+  const content=phoneOpen?phoneView():locked?lockScreen():header()+(tab==='study'?study():journal());
+  app.innerHTML=content+demoBar();
+  attachSheet();
+  if(oldOffset&&$('.ios-scroll')?.dataset.screen===oldView)$('.ios-scroll').scrollTop=oldOffset;
   if(scrollPos&&$('.journal-results'))$('.journal-results').scrollTop=scrollPos;
   if(focus&&!modal){
-    const current=$$('#app [data-action]').find(el=>el.dataset.action===focus);
+    const current=restoredAction(focus);
     if(current)current.focus({preventScroll:true});
-    else $('.main-action button')?.focus({preventScroll:true});
+    else ((inPhone&&$('.ios-main'))||$('.main-action button')||$('.ios-tab'))?.focus({preventScroll:true});
   }
   tick();scheduleTick();refreshReviewCount();
 }
-function setDeadline(seconds){
-  live.length=seconds;live.until=Date.now()+seconds*1000/speed();
+function setDeadline(seconds,at=Date.now()){
+  live.length=seconds;live.until=at+seconds*1000/speed();
 }
 function start(){
   if(live)return;
@@ -249,13 +266,13 @@ function start(){
   if(live.opening===W.next(live.work)?.title)live.opening='';
   if(trial&&W.key(trial.name)===W.key(name)&&trial.focus===plan.focus&&trial.rest===plan.rest){live.trial=true;live.before=trial.before;}
   trial=null;
-  setDeadline(live.focus*60);tab='study';quiet=false;changed();
+  setDeadline(live.focus*60,at);tab='study';quiet=false;changed();
 }
 function changed(){persistLive();render();announce();$('#status').textContent=phase();}
 function takeBreak(){
   if(!live||live.resting)return;
   live.resting=true;
-  const at=Date.now();setDeadline(live.rest*60);
+  const at=Date.now();setDeadline(live.rest*60,at);
   live.breaks.push({start:at,originalStart:at,originalDue:live.until,cue:live.cue,step:W.next(live.work)?.title,extensions:0,revisions:[]});
   if(live.work.small)live.work.small.paused=at;
   quiet=false;changed();
@@ -268,7 +285,7 @@ function resume(){
   live.cue='';
   const sm=live.work.small;
   if(sm?.paused){sm.start+=now-sm.paused;delete sm.paused;if(live.opening)delete live.work.small;}
-  setDeadline(live.focus*60);changed();
+  setDeadline(live.focus*60,now);changed();
 }
 function extend(){
   if(!live?.resting)return;
@@ -312,7 +329,7 @@ let priorFocus, recognizer;
 function sheet(id,title,body,back='close') {
   $('#toast').hidden=true;
   if(!modal) priorFocus=document.activeElement;
-  modal=id; app.inert=true;
+  modal=id; updateSheetFocus();
   overlay.hidden=false;
   overlay.innerHTML=`<section class="sheet stack" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
   <div class="between heading"><h2 id="sheetTitle">${title}</h2>${btn(back,icon(back==='close'?'close':'back',19),'iconbtn',`aria-label="${back==='close'?closeTitle():t('返回','뒤로','Back')}"`)}</div>
@@ -324,10 +341,10 @@ function closeSheet() {
   if(recognizer) {recognizer.abort();recognizer=null;}
   const previous=modal;
   modal='';overlay.hidden=true;overlay.replaceChildren();
-  app.inert=false;
+  updateSheetFocus();
   if(['saved','cue','workNote'].includes(previous)&&ready)render();
   if(priorFocus?.isConnected)priorFocus.focus({preventScroll:true});
-  else if(priorFocus?.dataset?.action) $$('#app [data-action]').find(el=>el.dataset.action===priorFocus.dataset.action)?.focus({preventScroll:true});
+  else if(priorFocus?.dataset?.action)restoredAction(priorFocus.dataset.action)?.focus({preventScroll:true});
 }
 function duration(key) {
   draft={key}; const f=key==='focus',v=plan[key];
@@ -355,7 +372,7 @@ function cueSheet() {
   const b=live.resting?lastBreak(live):null;
   draft={activity:b?.activity};
   sheet('cue',cueLabel(),`${textArea('cue',t('例如，从第三题开始','예) 3번 문제부터 풀기','e.g. Start at problem 3'),live.cue||(live.resting?live.opening:'')||'')}
-  <small>${t('输入时自动保存。','입력하면 자동 저장돼요.','Saves as you type.')}</small>
+  ${persistent?'<small>'+t('输入时自动保存。','입력하면 자동 저장돼요.','Saves as you type.')+'</small>':''}
   ${micButton('cue')}
   ${b?`<h3>${t('休息时做什么？','휴식 중 할 일','Break activity')}</h3>${activityChoices(b.activity)}
   <label class="between">${t('实际离开时间','실제 휴식 시작','Actual break start')}<input type="time" id="breakStart" style="width:130px" value="${timeInput(b.start)}"></label>`:''}
@@ -391,7 +408,7 @@ function endSheet() {
     primary('close',live.resting?t('继续休息','계속 쉬기','Keep resting'):resumeLabel(),'back','secondary'));
 }
 
-function journal(){
+function journal(phone=false){
   const later=entries.reduce((a,e)=>a+pendingLater(e).length,0);
   const week=new Date();week.setDate(week.getDate()-6);week.setHours(0,0,0,0);
   const recent=entries.filter(e=>e.end>=week.getTime()&&!e.demo);
@@ -400,7 +417,8 @@ function journal(){
   const returns=recent.reduce((a,e)=>a+e.breaks.filter(b=>b.end).length,0);
   const open=W.openTasks(entries);
   const filters=[['all',t('全部','전체','All')],['open',t('待继续','이어서 할 일','To continue')],['results',t('收获','남긴 내용','Takeaways')]];
-  return `<main class="journal">
+  const container=phone?'div':'main';
+  return `<${container} class="${phone?'ios-journal':'journal'}">
     <aside class="journal-summary">
       <h1>${t('专注手记','집중 기록','Journal')}</h1>
       ${entries.length?`<div class="weekly">
@@ -415,9 +433,9 @@ function journal(){
     <section class="library">
       <label class="search-wrap">${icon('search',19)}<input type="search" id="search" autocomplete="off" aria-label="${t('搜索手记','기록 검색','Search journal')}" placeholder="${t('搜索任务、步骤或笔记','작업, 단계, 메모 검색','Search tasks, steps and notes')}" value="${esc(recordFilter)}"></label>
       <div class="filters">${filters.map(([key,label])=>tag('filter:'+key,label+(key==='open'?' '+open.length:''),recordMode===key)).join('')}</div>
-      <div class="journal-results" id="records">${recordList()}</div>
+      <div class="${phone?'ios-records':'journal-results'}" id="records">${recordList()}</div>
     </section>
-  </main>`;
+  </${container}>`;
 }
 let recordMode='all',recordLimit=40;
 function recordList(){
@@ -608,7 +626,7 @@ function settings(){
     <div class="card group">${crypto.subtle&&(persistent||entries.length||prefs.routines.length)?item('backup',backupTitle(),'layers'):''}
     ${item('export',t('导出手记统计','기록 통계 내보내기','Export statistics'),'share')}
     ${btn('erase',icon('trash')+t('清除本机手记','이 기기의 기록 삭제','Erase local journal'),'plain danger')}</div>
-    <p class="sub">${persistent?t('记录只保存在此浏览器。清除网站数据前请备份。统计文件只含时长和数量。','이 브라우저에만 저장돼요. 사이트 데이터를 지우기 전에 백업하세요. 통계 파일에는 시간과 횟수만 들어가요.','Records stay in this browser. Back up before clearing site data. Statistics contain durations and counts only.'):t('本次仅在内存中保存，刷新后将丢失。','새로고침하면 초기화돼요.','Memory only. Reloading will clear this session.')}</p>
+    <p class="sub">${persistent?t('记录只保存在此浏览器。清除网站数据前请备份。统计文件只含时长和数量。','이 브라우저에만 저장돼요. 사이트 데이터를 지우기 전에 백업하세요. 통계 파일에는 시간과 횟수만 들어가요.','Records stay in this browser. Back up before clearing site data. Statistics contain durations and counts only.'):t('可通过加密文件保留已完成的学习记录。','완료한 학습 기록은 암호화 파일로 보관할 수 있어요.','You can keep completed work in an encrypted file.')}</p>
     ${primary('close',done(),'check')}`);
 }
 function exportStats() {
@@ -705,17 +723,21 @@ function mark(name,n){
   if(modal==='saved'){selected[name]=n;saveEntry(selected);}
 }
 function setRate(rate){
+  if(!demoRates.includes(rate)||rate===speed())return;
   if(live){
-    const now=Date.now(),left=Math.max(0,live.until-now)*live.speed;
+    const now=Date.now(),previous=speed(),left=Math.max(0,live.until-now)*previous;
+    live.rates??=[{at:live.start,rate:previous}];
     live.rates.push({at:now,rate});live.speed=rate;live.demo||=rate!==1;
-    live.until=now+left/rate;persistLive();
+    // An elapsed deadline stays elapsed. Do not fire a second alert on a rate change.
+    if(left>0)live.until=now+left/rate;
+    persistLive();
   }
-  prefs.fast=rate;tick();scheduleTick();demoSheet();
+  prefs.fast=rate;refreshDemoRate();tick();scheduleTick();
 }
 function demoSheet(){
   sheet('demo',t('计时演示','타이머 미리보기','Timer preview'),`
     <p class="sub">${t('加速记录不用于节奏建议。','배속 기록은 리듬 추천에 쓰지 않아요.','Accelerated sessions are excluded from timing suggestions.')}</p>
-    <div class="row wrap">${[1,60,180,300].map(rate=>tag('speed:'+rate,rate+'×',speed()===rate)).join('')}</div>
+    <div class="row wrap">${demoRates.map(rate=>tag('speed:'+rate,rate+'×',speed()===rate)).join('')}</div>
     ${item('lock',lockTitle(),'lock')}${item('room',roomTitle(),'room')}${primary('close',done(),'check')}`,'settings');
 }
 function switchLock(){
@@ -736,6 +758,10 @@ function updatePlanName(name){
       work=W.blank();activeFlow='';taskSource='';
     }
   }
+  if($('#phonePlan')){
+    $('#phonePlan').innerHTML=phonePlan();
+    refreshReviewCount();tick();
+  }
   const oldContent=$('#planContent');
   if(oldContent) {
     const temp=document.createElement('template');
@@ -751,6 +777,7 @@ function updatePlanName(name){
 function actions(action,arg,v,node) {
   const n=Number(arg);
   switch(action){
+    case 'display':showDisplay(arg==='iphone');break;
     case 'speed':setRate(n);break;
     case 'demo':demoSheet();break;
     case 'lock':switchLock();break;
@@ -832,7 +859,7 @@ function actions(action,arg,v,node) {
     case 'continue':reuse(entries[n]);start();break;
     case 'reuseSelected':reuse(selected);break;
     case 'record':if(arg!==undefined)selected=entries[n];record();break;
-    case 'filter':recordMode=arg;recordLimit=40;render();$('.journal-results').scrollTop=0;break;
+    case 'filter':recordMode=arg;recordLimit=40;render();(phoneOpen?$('.ios-scroll'):$('.journal-results')).scrollTop=0;break;
     case 'moreRecords':recordLimit+=40;$('#records').innerHTML=recordList();break;
     case 'correct':draft={index:n};sheet('correct',t('实际离开时间','휴식 시작 조정','Actual break start'),`<input id="breakStart" aria-label="${restTitle()}" type="time" value="${timeInput(selected.breaks[n].start)}">${primary('saveCorrection',done(),'check')}`,'record');break;
     case 'saveCorrection':if(adjustBreak(selected,draft.index,$('#breakStart'))){saveEntry(selected);render();record();}break;
@@ -919,6 +946,7 @@ document.addEventListener('input',e=>{
   if((id==='outputNote'||id==='compose')&&live&&W.next(live.work)){
     const current=W.next(live.work);
     current.note=value;
+    if($('#phoneNoteLabel'))$('#phoneNoteLabel').textContent=value?phoneStepEdit():stepPrompt(live.work,current);
     const pending=persistLive();
     if(pending&&id==='compose') {
       const indicator=$('#saveIndicator');
@@ -984,8 +1012,8 @@ document.addEventListener('keydown',e=>{
 });
 document.addEventListener('visibilitychange',()=>{tick();scheduleTick();refreshReviewCount();});
 window.addEventListener('pageshow',()=>{if(ready){tick();scheduleTick();refreshReviewCount();}});
-window.addEventListener('storage-failed',()=>{persistent=false;render();toast(t('当前仅在内存中保存','이 탭에서만 임시 저장됩니다.','Saving in memory only.'));});
-window.addEventListener('storage-conflict',()=>{persistent=false;conflict=true;render();});
+window.addEventListener('storage-failed',()=>{persistent=false;render();});
+window.addEventListener('storage-conflict',()=>{persistent=false;render();toast(t('另一标签页修改了手记。请先备份。','다른 탭에서 기록이 변경됐어요. 먼저 백업하세요.','Another tab changed the journal. Back up this copy first.'));});
 async function boot(){
   guest=/^#room=[a-f0-9-]{36}$/.test(location.hash)&&!!channel;
   try{

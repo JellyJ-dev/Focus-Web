@@ -92,7 +92,6 @@ nav button[aria-current=page]{font-weight:620;color:var(--pine);background:var(-
 .live-dot{width:6px;height:6px;border-radius:50%;background:var(--clay)}
 .brandrow{justify-self:end;gap:9px}
 .lang{gap:5px;font-size:14px;border-radius:15px;font-weight:540;padding:0 7px}
-.warning{padding:9px 12px;color:var(--red);background:var(--tint);font-size:14px;text-align:center}
 main{min-width:0}
 .desk,.journal{width:100%;max-width:1016px;margin:auto;display:grid;grid-template-columns:minmax(0,1.18fr) minmax(310px,1fr);column-gap:clamp(52px,9vw,154px);align-items:center;padding:4.1vh 0 8vh}
 .brief,.timer-panel{min-width:0}
